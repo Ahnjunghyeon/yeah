@@ -1,0 +1,118 @@
+"use client";
+
+import { use, useEffect, useState } from "react";
+import { ArrowRight, Check, Copy, Lightbulb, Sparkles } from "lucide-react";
+import { StrokeArt } from "@/components/drawing-board";
+import type { Stroke } from "@/lib/game";
+
+type Question = { id: string; type: "word" | "drawing"; topic: string; hint: string; hint2: string; drawing: Stroke[] | null; drawingAspect: number; creator: string };
+type Leader = { rank: number; nickname: string; you: boolean };
+type Result = { solved: boolean; exhausted: boolean; attempts: number; remaining: number; answer?: string; message?: string; creator?: string; nickname?: string; hint3?: string; hint4?: string; leaders?: Leader[] };
+const initialResult: Result = { solved: false, exhausted: false, attempts: 0, remaining: 5 };
+
+export default function Play({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [result, setResult] = useState<Result>(initialResult);
+  const [guess, setGuess] = useState("");
+  const [showHint1, setShowHint1] = useState(false);
+  const [showHint2, setShowHint2] = useState(false);
+  const [showHint3, setShowHint3] = useState(false);
+  const [showHint4, setShowHint4] = useState(false);
+  const [nickname, setNickname] = useState("");
+  const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [pending, setPending] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [sessionId, setSessionId] = useState("");
+
+  useEffect(() => {
+    const key = `deonjye:session:${id}`;
+    let sid = localStorage.getItem(key);
+    if (!sid) { sid = crypto.randomUUID(); localStorage.setItem(key, sid); }
+    setSessionId(sid);
+    setNickname(localStorage.getItem("yoiyoi:nickname") || "");
+    Promise.all([
+      fetch(`/api/questions/${id}`).then(async r => ({ ok: r.ok, data: await r.json() as Question & { error?: string } })),
+      fetch(`/api/questions/${id}/result?session=${sid}`).then(r => r.json() as Promise<Result>),
+    ]).then(([q, res]) => {
+      if (!q.ok) throw new Error(q.data.error || "문제를 찾을 수 없어요.");
+      setQuestion(q.data); setResult(res);
+      if (res.nickname) setNickname(res.nickname);
+    }).catch(e => setError(e.message || "문제를 불러오지 못했어요."))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!guess.trim() || !nickname.trim() || pending || !sessionId || result.solved || result.exhausted) return;
+    setPending(true); setError(""); setFeedback("");
+    try {
+      const response = await fetch(`/api/questions/${id}/guess`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ guess, sessionId, nickname: nickname.trim() }),
+      });
+      const data = await response.json() as Result & { correct: boolean; error?: string };
+      if (!response.ok) {
+        if (data.exhausted) { setResult({ ...data, solved: false }); return; }
+        throw new Error(data.error || "답을 확인할 수 없어요.");
+      }
+      localStorage.setItem("yoiyoi:nickname", data.nickname || nickname.trim());
+      if (data.nickname) setNickname(data.nickname);
+      setResult({ ...data, solved: data.correct });
+      if (!data.correct) {
+        setFeedback(`아뇨아뇨아뇨아뇨. ${data.remaining}번 더 해볼 수 있어요.`);
+        setGuess("");
+      }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "잠시 후 다시 시도해 주세요."); }
+    finally { setPending(false); }
+  }
+
+  async function copy() {
+    try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2200); }
+    catch { setError("링크를 복사할 수 없어요."); }
+  }
+
+  return <div className="app-shell">
+    <header className="topbar"><a href="/" className="brand"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</a><span className="topbar-tag">이걸 맞히면 좀 인정.</span></header>
+    <main className="main-wrap play-wrap">
+      {loading ? <section className="clay-card state-card"><span className="loading-orb">✳</span><p>문제를 열고 있어요...</p></section> : !question ? <section className="clay-card state-card"><h1>문제를 찾을 수 없어요</h1><p>{error}</p><a href="/" className="primary-button">내 문제 만들기 <ArrowRight size={18} /></a></section> : result.solved || result.exhausted ? <>
+        <div className="hero-kicker"><Sparkles size={15} /> {result.solved ? "CHALLENGE COMPLETE" : "NEXT TIME!"}</div>
+        <div className="hero"><h1>{result.solved ? "잠깐, 진짜" : "아뇨아뇨아뇨아뇨."}{result.solved && <br />}{result.solved && <span className="title-accent">맞혔다고요?</span>}</h1><p>{result.solved ? `${result.attempts}번 만에 맞혔어요. 인정합니다!` : "다섯 번의 도전이 끝났어요. 정답을 확인해 보세요."}</p></div>
+        <section className={`clay-card result-card ${result.solved ? "won" : "finished"}`}>
+          {result.solved && <div className="celebrate-scene" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>}
+          <div className="success-orb">{result.solved ? <Check size={36} strokeWidth={3} /> : <span>!</span>}</div>
+          <div className="step-label">{result.solved ? "정답" : "이번 문제의 정답"}</div>
+          <div className="answer-reveal">{result.answer}</div>
+          {result.solved && result.message && <blockquote>“{result.message}”</blockquote>}
+          {result.solved && result.creator && <p className="from-name">— {result.creator}</p>}
+          {result.leaders && <div className="leaderboard"><h3>제일 먼저 맞힌 사람은?</h3>{result.leaders.length ? <ol>{result.leaders.map(player => <li key={player.rank} className={player.you ? "is-you" : ""}><b>{player.rank}등</b><span>{player.nickname}{player.you ? " · 나" : ""}</span></li>)}</ol> : <p>아직 정답자가 없어요. 첫 번째가 되어보세요!</p>}<small>별명 기준의 가벼운 순위예요.</small></div>}
+          <div className="form-divider" />
+          <a href="/" className="primary-button">이번엔 내가 문제 만들기 <ArrowRight size={18} /></a>
+          <button className="quiet-button" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "링크 복사됨" : "이 문제 공유하기"}</button>
+          {error && <p role="alert" className="error-message">{error}</p>}
+        </section>
+      </> : <>
+        <div className="hero-kicker"><Sparkles size={15} /> A LITTLE CHALLENGE FOR YOU</div>
+        <div className="hero"><h1>{question.creator ? <>{question.creator}님이 낸<br /></> : <>친구가 낸<br /></>}<span className="title-accent">문제, 맞혀봐요.</span></h1><p>{question.type === "word" ? "주제를 보고 떠오르는 답을 적어보세요." : "그림을 보고 떠오르는 답을 적어보세요."}</p></div>
+        <section className="clay-card play-card">
+          <div className="card-heading"><span className="heading-icon">{question.type === "word" ? "Aa" : "✎"}</span><div><div className="step-label">{question.type === "word" ? "단어 맞히기" : "그림 맞히기"}</div><h2>{question.type === "word" ? "무슨 단어일까요?" : "이 그림은 무엇일까요?"}</h2></div></div>
+          {question.topic && <div className="topic-card"><span>주제</span><strong>{question.topic}</strong></div>}
+          {question.type === "drawing" && question.drawing && <div className="art-frame"><StrokeArt strokes={question.drawing} aspect={question.drawingAspect || 500 / 340} className="play-art" /></div>}
+          {question.type === "word" && !question.topic && <div className="word-visual"><span>?</span><small>어떤 단어일까요?</small></div>}
+          <div className="attempt-meter" aria-label={`남은 기회 ${result.remaining}회, 최대 5회`}><span>남은 기회</span><div aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < result.remaining ? "available" : "used"} />)}</div><strong>{result.remaining}/5</strong></div>
+          <div className="hint-area">
+            {question.hint && (showHint1 ? <div className="hint-reveal"><Lightbulb size={17} /><span><b>첫 번째 힌트</b>{question.hint}</span></div> : <button type="button" className="hint-button" onClick={() => setShowHint1(true)}><Lightbulb size={17} /> 첫 번째 힌트 보기</button>)}
+            {question.hint2 && (showHint2 ? <div className="hint-reveal hint-second"><Lightbulb size={17} /><span><b>두 번째 힌트</b>{question.hint2}</span></div> : <button type="button" className="hint-button hint-second-button" onClick={() => setShowHint2(true)} disabled={result.attempts < 2}><Lightbulb size={17} /> {result.attempts < 2 ? "두 번 도전하면 두 번째 힌트가 열려요" : "두 번째 힌트 보기"}</button>)}
+            {showHint3 && result.hint3 ? <div className="hint-reveal hint-third"><Lightbulb size={17} /><span><b>세 번째 힌트 · 글자 수</b>{result.hint3}</span></div> : <button type="button" className="hint-button hint-third-button" disabled={result.attempts < 3} onClick={() => setShowHint3(true)}><Lightbulb size={17} /> {result.attempts < 3 ? "세 번 도전하면 글자 수가 열려요" : "글자 수 보기"}</button>}
+            {showHint4 && result.hint4 ? <div className="hint-reveal hint-fourth"><Lightbulb size={17} /><span><b>네 번째 힌트 · 초성</b>{result.hint4}</span></div> : <button type="button" className="hint-button hint-fourth-button" disabled={result.attempts < 4} onClick={() => setShowHint4(true)}><Lightbulb size={17} /> {result.attempts < 4 ? "네 번 도전하면 초성이 열려요" : "초성 보기"}</button>}
+          </div>
+          <form onSubmit={submit} className="guess-form"><label htmlFor="nickname" className="field-label">친구들이 볼 내 별명</label><input id="nickname" className="clay-input nickname-input" value={nickname} onChange={e => setNickname(e.target.value)} maxLength={16} placeholder="예: 고양이집사" autoComplete="nickname" disabled={result.attempts > 0 && !!result.nickname} required /><p className="field-help">정답을 맞히면 별명과 순위가 공개돼요.</p><label htmlFor="guess" className="field-label guess-label">내 답</label><div className="guess-row"><input id="guess" className="clay-input" value={guess} onChange={e => setGuess(e.target.value)} maxLength={40} placeholder="정답을 입력해 주세요" autoComplete="off" required /><button className="primary-button" disabled={pending} type="submit">{pending ? "확인 중" : "정답 제출"}<ArrowRight size={18} /></button></div></form>
+          {feedback && <p role="status" className="feedback" key={result.attempts}>{feedback}</p>}
+          {error && <p role="alert" className="error-message">{error}</p>}
+        </section><div className="footnote">기회는 다섯 번 · 정답을 맞히거나 기회를 다 쓰면 공개돼요</div>
+      </>}
+    </main>
+  </div>;
+}
