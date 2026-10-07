@@ -40,7 +40,13 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange }: { st
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [live, setLive] = useState<Stroke | null>(null);
   const [color, setColor] = useState(QUICK_COLORS[0]);
-  const [recentColors, setRecentColors] = useState<string[]>([]);
+  const [recentColors, setRecentColors] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const stored = JSON.parse(localStorage.getItem(RECENT_COLORS_KEY) || "[]");
+      return Array.isArray(stored) ? stored.filter((item): item is string => typeof item === "string" && /^#[0-9a-f]{6}$/i.test(item)).slice(0, 8) : [];
+    } catch { return []; }
+  });
   const [width, setWidth] = useState(6);
   const [brush, setBrush] = useState<BrushStyle>("pen");
   const svgRef = useRef<SVGSVGElement>(null);
@@ -51,13 +57,6 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange }: { st
   const strokesRef = useRef(strokes);
   useEffect(() => { strokesRef.current = strokes; }, [strokes]);
   useEffect(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem(RECENT_COLORS_KEY) || "[]");
-      if (Array.isArray(stored)) setRecentColors(stored.filter((item): item is string => typeof item === "string" && /^#[0-9a-f]{6}$/i.test(item)).slice(0, 8));
-    } catch { /* ignore invalid local color history */ }
-  }, []);
-
-  useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -65,6 +64,7 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange }: { st
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setPaletteOpen(false); setOpen(false); } };
     window.addEventListener("keydown", escape);
     const surface = svgRef.current;
+    const launcher = launcherRef.current;
     const blockScroll = (event: TouchEvent) => event.preventDefault();
     surface?.addEventListener("touchmove", blockScroll, { passive: false });
     const resize = new ResizeObserver(entries => {
@@ -72,7 +72,7 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange }: { st
       if (rect && rect.height && strokesRef.current.length === 0) onAspectChange(Math.max(.3, Math.min(6, rect.width / rect.height)));
     });
     if (frameRef.current) resize.observe(frameRef.current);
-    return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", escape); surface?.removeEventListener("touchmove", blockScroll); resize.disconnect(); launcherRef.current?.focus(); };
+    return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", escape); surface?.removeEventListener("touchmove", blockScroll); resize.disconnect(); launcher?.focus(); };
   }, [open, onAspectChange]);
 
   function point(event: React.PointerEvent<SVGSVGElement>): Point {

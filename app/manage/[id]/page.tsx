@@ -64,7 +64,7 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
       <div className="hero-kicker"><Sparkles size={15} /> YOUR CHALLENGE</div>
       <div className="hero"><h1>아니, 이걸 맞힌<br /><span className="title-accent">사람이 있다고요?</span></h1><p>친구들의 도전 결과를 확인해 보세요.</p></div>
       {loading ? <section className="clay-card state-card">결과를 불러오는 중...</section> : !stats ?
-        <section className="clay-card state-card"><h2>결과를 볼 수 없어요</h2><p>{error}</p><Link className="primary-button" href="/">새 문제 만들기 <ArrowRight size={18} /></Link></section> : <>
+        <section className="clay-card state-card"><h2>결과를 볼 수 없어요</h2><p>{error}</p><Link className="primary-button" href="/create">새 문제 만들기 <ArrowRight size={18} /></Link></section> : <>
           <section className="clay-card stats-card">
             <div className="card-heading"><span className="heading-icon"><BarChart3 size={24} strokeWidth={2.4} /></span><div><div className="step-label">{stats.type === "word" ? "단어 맞히기" : "그림 맞히기"} · 출제자 결과</div><h2>정답: {stats.answer}</h2></div></div>
             <div className="stat-grid"><div><strong>{stats.players}</strong><span>도전한 친구</span></div><div><strong>{stats.solved}</strong><span>맞힌 친구</span></div><div><strong>{stats.players ? Math.round(stats.solved / stats.players * 100) : 0}%</strong><span>정답률</span></div></div>
@@ -79,7 +79,7 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
           </section>
           <section className="clay-card wrong-card"><div className="step-label">친구들의 오답</div><h2>이런 답도 나왔어요</h2>{stats.wrongAnswers.length ? <ol>{stats.wrongAnswers.map((item, index) => <li key={index}><span>{item.value}</span><small>{item.count}번</small></li>)}</ol> : <p>아직 오답이 없어요. 친구에게 링크를 보내보세요!</p>}</section>
           {error && <p role="alert" className="error-message">{error}</p>}
-          <Link className="quiet-button bottom-new" href="/">새 문제 만들기 <ArrowRight size={16} /></Link>
+          <Link className="quiet-button bottom-new" href="/create">새 문제 만들기 <ArrowRight size={16} /></Link>
         </>}
     </main>
   </div>;
