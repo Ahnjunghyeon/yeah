@@ -6,6 +6,7 @@ import { Bookmark, ChevronDown, LogIn, LogOut, UserRound, ListChecks } from "luc
 
 export function ProfileMenu({ name, image }: { name?: string; image?: string }) {
   const [open, setOpen] = useState(false);
+  const [brokenImage, setBrokenImage] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -19,7 +20,7 @@ export function ProfileMenu({ name, image }: { name?: string; image?: string }) 
   if (!name) return <div className="global-profile"><Link className="profile-sign-in" href="/login"><LogIn size={17} /> 로그인</Link></div>;
   return <div className="global-profile" ref={root}>
     <button className="profile-trigger" type="button" aria-haspopup="menu" aria-expanded={open} aria-controls="profile-dropdown" onClick={() => setOpen(value => !value)}>
-      <span className="profile-avatar">{image ? <img src={image} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1)}</span>
+      <span className="profile-avatar">{image && image !== brokenImage ? <img src={image} alt="" referrerPolicy="no-referrer" onError={() => setBrokenImage(image)} /> : name.slice(0, 1)}</span>
       <span className="profile-label">{name}</span><ChevronDown size={14} aria-hidden="true" />
     </button>
     {open && <div className="profile-dropdown" id="profile-dropdown" role="menu" aria-label="계정 메뉴">

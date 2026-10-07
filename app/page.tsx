@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bookmark, Pencil, Sparkles, Type } from "lucide-react";
+import { ArrowRight, Bookmark, Pencil, Type } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,15 +17,11 @@ export default async function Home() {
   return <div className="app-shell landing-shell" data-ui-style="clay-pistachio">
     <header className="topbar landing-topbar">
       <Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link>
-      <nav className="landing-header-nav" aria-label="주요 메뉴">
-        <Link href="/create">문제 만들기</Link>
-      </nav>
     </header>
 
     <main className="landing-main screen-content">
       <section className="clay-hero landing-hero" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
-          <span className="landing-eyebrow"><Sparkles size={16} aria-hidden="true" /> 친구에게 보내는 작은 게임</span>
           <h1 id="landing-title">친구한테 문제 하나<br /><em>던져볼까요?</em></h1>
           <p>단어를 정하거나 그림을 그려 보세요.<br />링크 하나면 친구도 바로 도전할 수 있어요.</p>
           <div className="landing-actions">
@@ -60,9 +56,5 @@ export default async function Home() {
       <p className="landing-footnote">만들기 → 링크 보내기 → 친구가 맞히기. 이렇게 간단해요.</p>
     </main>
 
-    <nav className="landing-bottom-nav" aria-label="게임 바로 만들기">
-      <Link href="/create?type=word"><Type size={20} aria-hidden="true" /><span>단어</span></Link>
-      <Link href="/create?type=drawing"><Pencil size={19} aria-hidden="true" /><span>그림</span></Link>
-    </nav>
   </div>;
 }

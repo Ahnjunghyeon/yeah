@@ -16,7 +16,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     searchParams,
   ]);
   const count = counts[0];
-  const name = displayName(user.user_metadata);
+  const name = displayName(user);
   const providers = user.app_metadata?.providers as string[] | undefined;
   const provider = providers?.some(value => value.includes("kakao")) ? "카카오" : providers?.some(value => value.includes("naver")) ? "네이버" : "소셜";
 

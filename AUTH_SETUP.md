@@ -1,6 +1,6 @@
 # 예? 소셜 로그인 연결
 
-현재 버전은 카카오·네이버 로그인, 세션 유지, 계정 화면, 로그아웃까지 제공합니다. 비로그인 문제 생성과 풀이도 계속 작동합니다. 사용자별 출제 기록·풀이 기록·킵 보관함은 아직 연결되지 않았습니다.
+현재 버전은 카카오·네이버 로그인, 세션 유지, 마이페이지, 출제·정답 기록, 킵 보관함과 로그아웃을 제공합니다. 비로그인 문제 생성과 풀이도 계속 작동합니다.
 
 ## 1. Supabase 인증 제공자
 
@@ -13,9 +13,9 @@ Supabase Dashboard → Authentication → Sign In / Providers:
   - Client Secret: 카카오 Client Secret 코드
   - Scopes: `profile_nickname` (Supabase가 OIDC 필수 scope `openid`를 자동 추가합니다.)
   - Email optional: 켬
-- Kakao 동의항목은 `profile_nickname`만 선택 동의로 설정하면 됩니다. 이 로그인 흐름은 `account_email`과 `profile_image`를 요청하지 않으며, 앱도 카카오 친구 목록을 사용하지 않으므로 친구 목록 항목은 **사용 안 함**으로 둡니다. 닉네임 목적: `로그인 후 계정 화면에 사용자 닉네임을 표시하기 위해 사용합니다.`
+- 카카오 프로필 사진을 표시하려면 Kakao Developers에서 `profile_image`를 선택 동의로 설정하고 Supabase `custom:kakao`의 Scopes에도 `profile_image`를 추가하세요. 사진에 동의하지 않은 사용자는 이니셜로 표시합니다. 이메일을 사용하지 않는 앱이면 `account_email`은 요청하지 않습니다. 친구 목록도 사용하지 않습니다. 닉네임 목적: `로그인 후 계정 화면에 사용자 닉네임을 표시하기 위해 사용합니다.`
 - Custom OIDC 제공자 생성 화면에 표시되는 Callback URL을 복사해 Kakao Developers의 해당 REST API 키 Redirect URI에 등록합니다. 기존 Kakao 제공자 callback과 같은 값인지 화면에서 확인하세요.
-- **Custom Providers → `custom:naver`**: 네이버 OIDC 제공자를 활성화합니다. 코드의 제공자 식별자가 정확히 `custom:naver`이므로 대시보드 식별자도 같아야 합니다.
+- **Custom Providers → `custom:naver`**: 네이버 제공자를 활성화합니다. 코드의 제공자 식별자가 정확히 `custom:naver`이므로 대시보드 식별자도 같아야 합니다. 네이버 이름·사진을 표시하려면 네이버 개발자센터의 해당 프로필 항목 제공 설정과 사용자 동의 여부를 확인하세요. 앱은 Supabase 사용자 기본 메타데이터뿐 아니라 현재 로그인한 제공자의 `identity_data`와 네이버 응답의 `response.nickname`, `response.name`, `response.profile_image`도 읽습니다. 제공자가 반환하지 않은 정보는 표시할 수 없습니다.
 - 네이버의 Callback URL도 네이버 개발자센터에 등록합니다. Kakao와 Naver 각각 Supabase 화면에 표시된 값을 사용하세요.
 
 ## 2. Supabase URL Configuration
@@ -50,4 +50,4 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...  (Supabase API Keys의 �
 3. 새로고침해도 로그인 상태가 유지되는지, 로그아웃 후 `/account`가 `/login`으로 이동하는지 확인합니다.
 4. 로그인하지 않은 브라우저에서 `/create`와 친구의 `/p/[id]` 링크가 작동하는지 확인합니다.
 
-로그인만으로 과거에 만든 문제를 계정에 자동 연결하지는 않습니다. 기존 문제는 계속 관리 링크로 확인합니다. 기록과 킵 기능을 만들 때는 사용자 ID 컬럼·보관 테이블을 추가하고 서버 API에서 인증된 사용자와 데이터 소유자를 확인해야 합니다.
+로그인만으로 과거에 만든 문제를 계정에 자동 연결하지는 않습니다. 기존 문제는 계속 관리 링크로 확인합니다. 기록·킵 기능을 사용하기 전에 `db/migrations/20261007_account_keep.sql`을 Supabase SQL Editor에서 적용하세요.

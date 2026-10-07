@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ProfileMenu } from "@/components/profile-menu";
-import { currentUser, displayName } from "@/lib/current-user";
+import { currentUser, displayName, profileImage } from "@/lib/current-user";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +13,5 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
-  const image = user && [user.user_metadata?.avatar_url, user.user_metadata?.picture]
-    .find((value): value is string => typeof value === "string" && /^https:\/\//.test(value));
-  return <html lang="ko"><body>{children}<ProfileMenu name={user ? displayName(user.user_metadata) : undefined} image={image || undefined} /></body></html>;
+  return <html lang="ko"><body>{children}<ProfileMenu name={user ? displayName(user) : undefined} image={user ? profileImage(user) ?? undefined : undefined} /></body></html>;
 }
