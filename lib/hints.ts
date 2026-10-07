@@ -1,18 +1,23 @@
 import { db } from "@/lib/game";
+export { earnedHints } from "@/lib/hint-values";
 
-const INITIALS = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
-
-export function earnedHints(answer: string, attempts: number) {
-  const chars = [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(answer.replace(/\s/gu, ""))];
-  const initials = Array.from(answer, ch => {
-    if (/\s/u.test(ch)) return " ";
-    const code = ch.codePointAt(0)! - 0xac00;
-    return code >= 0 && code <= 11171 ? INITIALS[Math.floor(code / 588)] : "•";
-  }).join("");
-  return { ...(attempts >= 3 ? { hint3: `띄어쓰기 제외 ${chars.length}글자` } : {}), ...(attempts >= 4 ? { hint4: initials } : {}) };
+export async function solverPage(questionId: string, limit: number, offset: number, sessionId = "") {
+  const rows = await db()`SELECT s.id,s.nickname,g.attempts
+    FROM sessions s
+    JOIN LATERAL (
+      SELECT COUNT(*)::int AS attempts FROM guesses WHERE session_id=s.id AND question_id=s.question_id
+    ) g ON true
+    WHERE s.question_id=${questionId} AND s.solved_at IS NOT NULL
+    ORDER BY g.attempts ASC,s.solved_at ASC,s.id ASC LIMIT ${limit + 1} OFFSET ${offset}`;
+  return { solvers: rows.slice(0, limit).map((row, index) => ({
+    rank: offset + index + 1,
+    nickname: row.nickname || "익명",
+    attempts: Number(row.attempts),
+    you: row.id === sessionId,
+  })), hasMore: rows.length > limit };
 }
 
 export async function leaderboard(questionId: string, sessionId: string) {
-  const rows = await db()`SELECT id,nickname,solved_at FROM sessions WHERE question_id=${questionId} AND solved_at IS NOT NULL ORDER BY solved_at ASC,id ASC LIMIT 5`;
-  return rows.map((row, index) => ({ rank: index + 1, nickname: row.nickname || "익명", you: row.id === sessionId }));
+  const { solvers } = await solverPage(questionId, 5, 0, sessionId);
+  return solvers;
 }

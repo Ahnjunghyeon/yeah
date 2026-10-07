@@ -1,6 +1,7 @@
 import { db, hashToken, jsonError, normalizeAnswer, randomToken, safeStrokes } from "@/lib/game";
 
 export const runtime = "nodejs";
+export const preferredRegion = "icn1";
 
 export async function POST(request: Request) {
   if (Number(request.headers.get("content-length")) > 128_000) return jsonError("그림 데이터가 너무 커요.", 413);
@@ -10,7 +11,6 @@ export async function POST(request: Request) {
   const answer = typeof body.answer === "string" ? body.answer.trim() : "";
   const topic = typeof body.topic === "string" ? body.topic.trim() : "";
   const hint = typeof body.hint === "string" ? body.hint.trim() : "";
-  const hint2 = typeof body.hint2 === "string" ? body.hint2.trim() : "";
   const creator = typeof body.creator === "string" ? body.creator.trim() : "";
   const message = typeof body.message === "string" ? body.message.trim() : "";
   const anonymous = body.anonymous === true;
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   if ((type === "word" && !topic) || topic.length > 60) return jsonError("주제를 60자 이내로 입력해 주세요.");
   if (topic && normalizeAnswer(topic) === normalizeAnswer(answer)) return jsonError("주제가 정답을 그대로 알려주고 있어요. 조금 넓게 적어 주세요.");
   if (!hint || hint.length > 100) return jsonError("첫 번째 힌트를 100자 이내로 입력해 주세요.");
-  if (hint2.length > 100 || creator.length > 24 || message.length > 160) return jsonError("입력 글자 수를 확인해 주세요.");
+  if (creator.length > 24 || message.length > 160) return jsonError("입력 글자 수를 확인해 주세요.");
   const strokes = type === "drawing" ? safeStrokes(body.drawing) : [];
   if (type === "drawing" && (!strokes || strokes.length === 0)) return jsonError("그림을 그려 주세요.");
   if (type === "drawing" && (!Number.isFinite(drawingAspect) || drawingAspect < .3 || drawingAspect > 6)) return jsonError("그림 크기를 확인해 주세요.");
@@ -29,8 +29,8 @@ export async function POST(request: Request) {
   const token = randomToken(24);
   const now = Date.now();
   await db()`INSERT INTO questions
-    (id,type,answer,answer_normalized,topic,hint,hint2,drawing,drawing_aspect,creator,anonymous,message,manage_hash,created_at)
-    VALUES (${id},${type},${answer},${normalizeAnswer(answer)},${topic},${hint},${hint2},${type === "drawing" ? JSON.stringify(strokes) : null},${drawingAspect},${creator},${anonymous},${message},${await hashToken(token)},${now})`;
+    (id,type,answer,answer_normalized,topic,hint,drawing,drawing_aspect,creator,anonymous,message,manage_hash,created_at)
+    VALUES (${id},${type},${answer},${normalizeAnswer(answer)},${topic},${hint},${type === "drawing" ? JSON.stringify(strokes) : null},${drawingAspect},${creator},${anonymous},${message},${await hashToken(token)},${now})`;
   const origin = new URL(request.url).origin;
   return Response.json({ id, playUrl: `${origin}/p/${id}`, manageUrl: `${origin}/manage/${id}#${token}` }, { status: 201 });
 }

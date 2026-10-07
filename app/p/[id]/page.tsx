@@ -5,9 +5,9 @@ import { ArrowRight, Check, Copy, Lightbulb, Sparkles } from "lucide-react";
 import { StrokeArt } from "@/components/drawing-board";
 import type { Stroke } from "@/lib/game";
 
-type Question = { id: string; type: "word" | "drawing"; topic: string; hint: string; hint2: string; drawing: Stroke[] | null; drawingAspect: number; creator: string };
-type Leader = { rank: number; nickname: string; you: boolean };
-type Result = { solved: boolean; exhausted: boolean; attempts: number; remaining: number; answer?: string; message?: string; creator?: string; nickname?: string; hint3?: string; hint4?: string; leaders?: Leader[] };
+type Question = { id: string; type: "word" | "drawing"; topic: string; hint: string; drawing: Stroke[] | null; drawingAspect: number; creator: string };
+type Leader = { rank: number; nickname: string; attempts: number; you: boolean };
+type Result = { solved: boolean; exhausted: boolean; attempts: number; remaining: number; answer?: string; message?: string; creator?: string; nickname?: string; hint2?: string; hint3?: string; leaders?: Leader[] };
 const initialResult: Result = { solved: false, exhausted: false, attempts: 0, remaining: 5 };
 
 export default function Play({ params }: { params: Promise<{ id: string }> }) {
@@ -16,9 +16,6 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
   const [result, setResult] = useState<Result>(initialResult);
   const [guess, setGuess] = useState("");
   const [showHint1, setShowHint1] = useState(false);
-  const [showHint2, setShowHint2] = useState(false);
-  const [showHint3, setShowHint3] = useState(false);
-  const [showHint4, setShowHint4] = useState(false);
   const [nickname, setNickname] = useState("");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -79,7 +76,7 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
     <main className="main-wrap play-wrap">
       {loading ? <section className="clay-card state-card"><span className="loading-orb">✳</span><p>문제를 열고 있어요...</p></section> : !question ? <section className="clay-card state-card"><h1>문제를 찾을 수 없어요</h1><p>{error}</p><a href="/" className="primary-button">내 문제 만들기 <ArrowRight size={18} /></a></section> : result.solved || result.exhausted ? <>
         <div className="hero-kicker"><Sparkles size={15} /> {result.solved ? "CHALLENGE COMPLETE" : "NEXT TIME!"}</div>
-        <div className="hero"><h1>{result.solved ? "잠깐, 진짜" : "아뇨아뇨아뇨아뇨."}{result.solved && <br />}{result.solved && <span className="title-accent">맞혔다고요?</span>}</h1><p>{result.solved ? `${result.attempts}번 만에 맞혔어요. 인정합니다!` : "다섯 번의 도전이 끝났어요. 정답을 확인해 보세요."}</p></div>
+        <div className="hero"><h1>{result.solved ? "잠깐, 진짜" : "아뇨아뇨아뇨아뇨."}{result.solved && <br />}{result.solved && <span className="title-accent">맞혔다고요?</span>}</h1>{!result.solved && <p>다섯 번의 도전이 끝났어요. 정답을 확인해 보세요.</p>}</div>
         <section className={`clay-card result-card ${result.solved ? "won" : "finished"}`}>
           {result.solved && <div className="celebrate-scene" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>}
           <div className="success-orb">{result.solved ? <Check size={36} strokeWidth={3} /> : <span>!</span>}</div>
@@ -87,7 +84,7 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
           <div className="answer-reveal">{result.answer}</div>
           {result.solved && result.message && <blockquote>“{result.message}”</blockquote>}
           {result.solved && result.creator && <p className="from-name">— {result.creator}</p>}
-          {result.leaders && <div className="leaderboard"><h3>제일 먼저 맞힌 사람은?</h3>{result.leaders.length ? <ol>{result.leaders.map(player => <li key={player.rank} className={player.you ? "is-you" : ""}><b>{player.rank}등</b><span>{player.nickname}{player.you ? " · 나" : ""}</span></li>)}</ol> : <p>아직 정답자가 없어요. 첫 번째가 되어보세요!</p>}<small>별명 기준의 가벼운 순위예요.</small></div>}
+          {result.leaders && <div className="leaderboard"><h3>가장 적게 시도한 사람은?</h3>{result.leaders.length ? <ol>{result.leaders.map(player => <li key={player.rank} className={player.you ? "is-you" : ""}><b>{player.rank}등</b><span>{player.nickname}{player.you ? " · 나" : ""}</span><strong>시도: {player.attempts}번</strong></li>)}</ol> : <p>아직 정답자가 없어요. 첫 번째가 되어보세요!</p>}<small>시도 횟수가 같으면 먼저 맞힌 순서예요. 별명은 중복될 수 있어요.</small></div>}
           <div className="form-divider" />
           <a href="/" className="primary-button">이번엔 내가 문제 만들기 <ArrowRight size={18} /></a>
           <button className="quiet-button" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "링크 복사됨" : "이 문제 공유하기"}</button>
@@ -104,9 +101,8 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
           <div className="attempt-meter" aria-label={`남은 기회 ${result.remaining}회, 최대 5회`}><span>남은 기회</span><div aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < result.remaining ? "available" : "used"} />)}</div><strong>{result.remaining}/5</strong></div>
           <div className="hint-area">
             {question.hint && (showHint1 ? <div className="hint-reveal"><Lightbulb size={17} /><span><b>첫 번째 힌트</b>{question.hint}</span></div> : <button type="button" className="hint-button" onClick={() => setShowHint1(true)}><Lightbulb size={17} /> 첫 번째 힌트 보기</button>)}
-            {question.hint2 && (showHint2 ? <div className="hint-reveal hint-second"><Lightbulb size={17} /><span><b>두 번째 힌트</b>{question.hint2}</span></div> : <button type="button" className="hint-button hint-second-button" onClick={() => setShowHint2(true)} disabled={result.attempts < 2}><Lightbulb size={17} /> {result.attempts < 2 ? "두 번 도전하면 두 번째 힌트가 열려요" : "두 번째 힌트 보기"}</button>)}
-            {showHint3 && result.hint3 ? <div className="hint-reveal hint-third"><Lightbulb size={17} /><span><b>세 번째 힌트 · 글자 수</b>{result.hint3}</span></div> : <button type="button" className="hint-button hint-third-button" disabled={result.attempts < 3} onClick={() => setShowHint3(true)}><Lightbulb size={17} /> {result.attempts < 3 ? "세 번 도전하면 글자 수가 열려요" : "글자 수 보기"}</button>}
-            {showHint4 && result.hint4 ? <div className="hint-reveal hint-fourth"><Lightbulb size={17} /><span><b>네 번째 힌트 · 초성</b>{result.hint4}</span></div> : <button type="button" className="hint-button hint-fourth-button" disabled={result.attempts < 4} onClick={() => setShowHint4(true)}><Lightbulb size={17} /> {result.attempts < 4 ? "네 번 도전하면 초성이 열려요" : "초성 보기"}</button>}
+            {result.hint2 ? <div className="hint-reveal hint-second"><Lightbulb size={17} /><span><b>두 번째 힌트 · 글자 수</b>{result.hint2}</span></div> : <div className="hint-locked">두 번째 · 한 번 틀리면 글자 수 공개</div>}
+            {result.hint3 ? <div className="hint-reveal hint-third"><Lightbulb size={17} /><span><b>세 번째 힌트 · 앞 30% 초성</b>{result.hint3}</span></div> : <div className="hint-locked">세 번째 · 두 번 틀리면 앞 30% 초성 공개</div>}
           </div>
           <form onSubmit={submit} className="guess-form"><label htmlFor="nickname" className="field-label">친구들이 볼 내 별명</label><input id="nickname" className="clay-input nickname-input" value={nickname} onChange={e => setNickname(e.target.value)} maxLength={16} placeholder="예: 고양이집사" autoComplete="nickname" disabled={result.attempts > 0 && !!result.nickname} required /><p className="field-help">정답을 맞히면 별명과 순위가 공개돼요.</p><label htmlFor="guess" className="field-label guess-label">내 답</label><div className="guess-row"><input id="guess" className="clay-input" value={guess} onChange={e => setGuess(e.target.value)} maxLength={40} placeholder="정답을 입력해 주세요" autoComplete="off" required /><button className="primary-button" disabled={pending} type="submit">{pending ? "확인 중" : "정답 제출"}<ArrowRight size={18} /></button></div></form>
           {feedback && <p role="status" className="feedback" key={result.attempts}>{feedback}</p>}

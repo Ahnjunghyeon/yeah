@@ -2,6 +2,7 @@ import { db, jsonError, normalizeAnswer } from "@/lib/game";
 import { earnedHints, leaderboard } from "@/lib/hints";
 
 export const runtime = "nodejs";
+export const preferredRegion = "icn1";
 
 const MAX_ATTEMPTS = 5;
 
@@ -32,34 +33,33 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const now = Date.now();
   const normalized = normalizeAnswer(value);
   const outcome = await database.begin(async (tx) => {
-    const [question] = await tx`SELECT answer,answer_normalized,message,creator,anonymous FROM questions WHERE id=${id} LIMIT 1`;
-    if (!question) return { kind: "missing" } satisfies AttemptOutcome;
-
     await tx`INSERT INTO sessions (id,question_id,nickname,created_at)
-      VALUES (${sessionId},${id},${nickname},${now})
+      SELECT ${sessionId},id,${nickname},${now} FROM questions WHERE id=${id}
       ON CONFLICT (id) DO NOTHING`;
-    const [session] = await tx`SELECT id,solved_at,nickname FROM sessions WHERE id=${sessionId} AND question_id=${id} FOR UPDATE`;
+    const [session] = await tx`SELECT s.id,s.solved_at,s.nickname,q.answer,q.answer_normalized,q.message,q.creator,q.anonymous
+      FROM sessions s JOIN questions q ON q.id=s.question_id
+      WHERE s.id=${sessionId} AND s.question_id=${id} FOR UPDATE OF s`;
     if (!session) return { kind: "missing" } satisfies AttemptOutcome;
     if (session.solved_at !== null) return { kind: "already-solved" } satisfies AttemptOutcome;
     if (!session.nickname) await tx`UPDATE sessions SET nickname=${nickname} WHERE id=${sessionId} AND question_id=${id}`;
 
     const [countRow] = await tx`SELECT COUNT(*)::int AS n FROM guesses WHERE session_id=${sessionId} AND question_id=${id}`;
     const attempts = Number(countRow?.n ?? 0);
-    if (attempts >= MAX_ATTEMPTS) return { kind: "exhausted", answer: question.answer, attempts } satisfies AttemptOutcome;
+    if (attempts >= MAX_ATTEMPTS) return { kind: "exhausted", answer: session.answer, attempts } satisfies AttemptOutcome;
 
-    const correct = normalized === question.answer_normalized;
+    const correct = normalized === session.answer_normalized;
     await tx`INSERT INTO guesses (id,session_id,question_id,value,normalized,correct,created_at)
       VALUES (${crypto.randomUUID()},${sessionId},${id},${value},${normalized},${correct},${now})`;
     if (correct) await tx`UPDATE sessions SET solved_at=${now} WHERE id=${sessionId} AND question_id=${id} AND solved_at IS NULL`;
     return {
       kind: "accepted",
-      answer: question.answer,
+      answer: session.answer,
       correct,
       attempts: attempts + 1,
       nickname: session.nickname || nickname,
-      message: question.message,
-      creator: question.creator,
-      anonymous: question.anonymous,
+      message: session.message,
+      creator: session.creator,
+      anonymous: session.anonymous,
     } satisfies AttemptOutcome;
   });
 

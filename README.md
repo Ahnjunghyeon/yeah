@@ -1,61 +1,45 @@
-# 예? — Next.js + Neon
+# 예? — Next.js + Supabase
 
-Vercel에서 실행하도록 정리한 Next.js 버전입니다. 문제·세션·정답 시도 데이터는 PostgreSQL(Neon)에 저장합니다. 현재 버전은 ChatGPT Sites의 D1 데이터베이스와 별개이며, 기존 사이트의 데이터는 자동 복사되지 않습니다.
+링크로 단어·그림 문제를 만들고, 친구들이 최대 5번 도전할 수 있는 게임입니다. Next.js API가 Supabase PostgreSQL에 직접 연결합니다.
 
-## 요구 사항
+## 로컬 실행
 
-- Node.js 22.13 이상
-- pnpm 11.25.0
-- Neon PostgreSQL 데이터베이스
-
-## 로컬 실행 (Windows PowerShell)
-
-프로젝트 폴더에서:
+Node.js 22.13 이상과 pnpm이 필요합니다.
 
 ```powershell
-npm install --global pnpm@11.25.0
 pnpm install
-Copy-Item .env.example .env.local
 ```
 
-처음 `pnpm install`은 `pnpm-lock.yaml`을 생성합니다. GitHub에 올릴 때 이 파일도 함께 커밋하세요. 이후에는 `pnpm install --frozen-lockfile`로 설치할 수 있습니다.
+프로젝트 루트의 `.env.development.local`에 `DATABASE_URL`을 설정합니다. Supabase **Connect → Transaction pooler**의 URI에서 비밀번호 부분을 실제 DB 비밀번호로 교체합니다. URI에 넣는 비밀번호의 특수문자는 URL 인코딩하고, URI 전체를 따옴표로 감싸서 Vercel의 Value에 넣지 마세요. `.env*` 파일은 Git에 올리지 않습니다.
 
-`.env.local`을 열고 `DATABASE_URL`에 Neon의 pooled connection string을 넣습니다. 이 파일은 Git에 올리지 마세요.
+```env
+DATABASE_URL=postgresql://사용자명:인코딩한비밀번호@호스트:6543/postgres
+```
 
 ```powershell
-pnpm db:generate
-pnpm db:migrate
 pnpm dev
 ```
 
-브라우저에서 `http://localhost:3000`을 열어 문제 생성, 공유 링크, 정답 제출을 확인합니다.
+## 데이터베이스 준비
 
-## Neon 데이터베이스 연결
+Supabase SQL Editor에서 `db/schema.sql`을 실행합니다. 테이블 `questions`, `sessions`, `guesses`를 만듭니다. 기존 테이블이 이미 있다면 이번 UI/순위 변경을 위한 추가 마이그레이션은 없습니다. 레거시 `questions.hint2` 열은 호환을 위해 스키마에 남아 있지만 새 문제는 사용하지 않습니다.
 
-Vercel 대시보드에서 프로젝트에 Neon Marketplace integration을 추가하고 데이터베이스를 생성합니다. Vercel 프로젝트의 **Settings → Environment Variables**에서 `DATABASE_URL`이 Production, Preview에 설정되어 있는지 확인합니다. 로컬에서는 같은 변수명을 `.env.local`에 설정합니다.
-
-새 데이터베이스를 처음 준비할 때 로컬 환경변수에 Neon `DATABASE_URL`을 넣고 테이블과 인덱스를 만듭니다:
-
-```powershell
-pnpm db:setup
-```
-
-이 명령은 `db/schema.sql`을 실행합니다. 또는 Neon 대시보드의 SQL Editor에서 같은 파일 내용을 실행할 수 있습니다. 원본 D1 프로젝트의 SQLite 마이그레이션을 Neon에서 실행하지 마세요.
+브라우저의 Supabase 키가 필요하지 않습니다. 서버 전용 `DATABASE_URL`을 사용하므로 DB 비밀번호를 `NEXT_PUBLIC_` 변수에 넣지 마세요.
 
 ## Vercel 배포
 
-1. 프로젝트와 생성된 `pnpm-lock.yaml`을 GitHub 저장소에 push합니다.
-2. Vercel에서 **Add New → Project**를 눌러 저장소를 Import합니다.
-3. Framework Preset이 **Next.js**, Build Command가 `pnpm build`인지 확인합니다.
-4. Neon integration을 연결해 `DATABASE_URL`을 추가합니다.
-5. 배포 전에 Neon 데이터베이스에 마이그레이션을 한 번 적용합니다.
-6. DB 준비가 끝나면 Deploy를 실행하고 퀴즈 생성과 풀이를 테스트합니다.
+GitHub 저장소와 연결된 Vercel 프로젝트의 **Settings → Environment Variables**에서 `DATABASE_URL`을 Production에 설정하고 새 배포를 실행합니다. Preview에서도 확인할 경우 Preview 환경에도 설정합니다. Value에는 `DATABASE_URL=`이나 바깥 큰따옴표 없이 URI만 입력합니다.
 
-환경변수에 DB 비밀번호를 소스 코드나 GitHub에 직접 넣지 마세요. 문제 관리 링크의 토큰은 한 번 생성되며 분실 시 복구할 수 없습니다.
+DB가 서울(`ap-northeast-2`)에 있는 현재 프로젝트에 맞춰 DB를 사용하는 API 함수의 선호 실행 리전을 서울(`icn1`)로 지정했습니다. 정답 판정은 서버에서 트랜잭션으로 처리하므로 동시 요청에서도 5회 제한을 유지합니다.
 
-## 동작 방식
+## 이번 버전의 게임 규칙
 
-- Next.js App Router API routes run in the Node.js runtime.
-- PostgreSQL statements use the `postgres` driver with short-lived/serverless-friendly connection settings.
-- Attempt writes are serialized per play session so concurrent requests cannot exceed the five-attempt limit.
-- Drawing data remains JSON text in PostgreSQL, preserving the existing canvas format.
+- 출제자는 주제(단어 문제), 정답, 첫 번째 힌트만 필수 입력합니다. 그림 문제는 그림도 필요합니다.
+- 두 번째 힌트인 글자 수는 한 번 틀린 뒤 자동 공개합니다. 띄어쓰기를 제외한 글자 수입니다.
+- 세 번째 힌트는 두 번 틀린 뒤 정답 앞부분의 30%(올림, 최소 한 글자) 초성만 공개합니다. 나머지 글자는 `·`로 표시합니다.
+- 정답자 순위는 적은 시도 횟수가 우선이고, 같은 횟수면 먼저 맞힌 순서입니다. 익명 계정이므로 별명은 중복될 수 있습니다.
+- 출제자의 관리 링크에는 정답자의 별명과 시도 횟수가 표시됩니다. 한 번에 20명씩 불러오며, 관리 링크에 포함된 접근 키가 있어야 조회할 수 있습니다.
+- 문제 생성 후에는 관리 링크를 복사하거나 바로 열 수 있습니다. 링크의 접근 키는 분실하면 복구할 수 없으므로 보관하세요.
+- 기존 문제는 그대로 열 수 있지만 예전의 추가 직접 입력 힌트는 화면에 표시하지 않습니다.
+
+정답 요청이 느릴 경우 Vercel의 해당 배포 **Runtime Logs**와 함수 실행 리전을 확인합니다. 데이터베이스를 서울에 둔 채 함수가 기본 미국 리전에서 실행되면 SQL 호출 횟수만큼 장거리 왕복이 누적됩니다.

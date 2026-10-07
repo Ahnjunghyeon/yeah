@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Eraser, Palette, RotateCcw, Undo2, X } from "lucide-react";
 import type { BrushStyle, Point, Stroke } from "@/lib/game";
@@ -19,7 +19,7 @@ const BRUSHES: { value: BrushStyle; label: string }[] = [
   { value: "pen", label: "펜" }, { value: "marker", label: "마커" }, { value: "highlighter", label: "형광펜" }, { value: "dashed", label: "점선" }, { value: "eraser", label: "지우개" },
 ];
 
-function StrokeLines({ stroke, aspect }: { stroke: Stroke; aspect: number }) {
+const StrokeLines = memo(function StrokeLines({ stroke, aspect }: { stroke: Stroke; aspect: number }) {
   const height = 500 / aspect;
   const color = stroke.style === "eraser" ? "#ffffff" : stroke.color;
   const common = { stroke: color, strokeLinecap: stroke.style === "marker" ? "square" as const : "round" as const, strokeLinejoin: "round" as const, opacity: stroke.style === "highlighter" ? .38 : 1 };
@@ -27,7 +27,7 @@ function StrokeLines({ stroke, aspect }: { stroke: Stroke; aspect: number }) {
     return <g>{stroke.points.slice(1).map((point, i) => <line key={i} x1={stroke.points[i][0] * 500} y1={stroke.points[i][1] * height} x2={point[0] * 500} y2={point[1] * height} strokeWidth={stroke.width * (.55 + ((stroke.pressures![i] + stroke.pressures![i + 1]) / 2) * .9)} {...common} />)}</g>;
   }
   return <polyline points={stroke.points.map(([x, y]) => `${x * 500},${y * height}`).join(" ")} fill="none" strokeWidth={stroke.width} strokeDasharray={stroke.style === "dashed" ? `${stroke.width * 1.8} ${stroke.width * 1.5}` : undefined} {...common} />;
-}
+});
 
 export function StrokeArt({ strokes, aspect = 500 / 340, className = "" }: { strokes: Stroke[]; aspect?: number; className?: string }) {
   return <svg className={className} viewBox={`0 0 500 ${500 / aspect}`} preserveAspectRatio="xMidYMid meet" style={{ aspectRatio: String(aspect) }} role="img" aria-label="친구가 그린 그림">
@@ -124,7 +124,7 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange }: { st
       </svg>{strokes.length === 0 && !live && <span className="canvas-placeholder">크게 그려볼까요? ✎</span>}</div>
       <div className="editor-toolbar">
         <div className="editor-brushes" aria-label="펜 모양">{BRUSHES.map(item => <button type="button" key={item.value} className={brush === item.value ? "selected" : ""} aria-pressed={brush === item.value} onClick={() => setBrush(item.value)}>{item.value === "eraser" && <Eraser size={15} />}{item.label}</button>)}</div>
-        <div className="editor-width"><label htmlFor="brush-width">굵기 <strong>{width}</strong></label><input id="brush-width" type="range" min="2" max="32" value={width} onChange={event => setWidth(Number(event.target.value))} /><span className="width-preview" style={{ width: Math.max(7, width), height: Math.max(7, width), background: brush === "eraser" ? "#fff" : color }} /></div>
+        <div className="editor-width"><label htmlFor="brush-width">굵기 <strong>{Number.isInteger(width) ? width : width.toFixed(1)}</strong></label><input id="brush-width" type="range" min="2" max="32" step="0.1" value={width} onChange={event => setWidth(Math.round(Number(event.target.value) * 10) / 10)} style={{ background: `linear-gradient(90deg, #aa2c4b ${((width - 2) / 30) * 100}%, #e9dfd5 ${((width - 2) / 30) * 100}%)` }} /><span className="width-preview" style={{ width: Math.max(7, width), height: Math.max(7, width), background: brush === "eraser" ? "#fff" : color }} /></div>
         <div className="editor-bottom"><div className="color-options" aria-label="최근 색상">{quickColors.map((item, index) => <button type="button" key={item} className={`${color === item && brush !== "eraser" ? "selected" : ""} ${index === 0 ? "most-recent" : ""}`} style={{ background: item }} onClick={() => chooseColor(item)} aria-label={`최근 색상 ${item}`} aria-pressed={color === item && brush !== "eraser"} />)}</div><button type="button" className="palette-trigger" onClick={() => setPaletteOpen(!paletteOpen)} aria-expanded={paletteOpen} aria-label="상세 색상 팔레트"><Palette size={19} /></button><span className="tool-spacer" /><button type="button" className="tool-button" onClick={() => onChange(strokes.slice(0, -1))} disabled={!strokes.length} aria-label="한 획 되돌리기"><Undo2 size={19} /></button><button type="button" className="tool-button" onClick={() => onChange([])} disabled={!strokes.length} aria-label="모두 지우기"><RotateCcw size={19} /></button></div>
         {paletteOpen && <div className="palette-popover"><div className="palette-title"><strong>색상 고르기</strong><button type="button" onClick={() => setPaletteOpen(false)} aria-label="팔레트 닫기"><X size={18} /></button></div><div className="palette-scroll">{recentColors.length > 0 && <div className="palette-section"><b>최근 사용</b><div className="palette-grid">{recentColors.map(item => <button type="button" key={item} className={color === item ? "current" : ""} style={{ background: item }} onClick={() => chooseColor(item)} aria-label={`최근 색상 ${item}`} aria-pressed={color === item} />)}</div></div>}{PALETTE_GROUPS.map(group => <div className="palette-section" key={group.name}><b>{group.name}</b><div className="palette-grid">{group.colors.map(item => <button type="button" key={item} className={color === item ? "current" : ""} style={{ background: item }} onClick={() => chooseColor(item)} aria-label={`${group.name} 색상 ${item}`} aria-pressed={color === item} />)}</div></div>)}</div><label className="custom-color">직접 고르기 <input type="color" value={color} onChange={event => { setColor(event.target.value); if (brush === "eraser") setBrush("pen"); }} onBlur={() => rememberColor(color)} /></label></div>}
       </div>
