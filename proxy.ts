@@ -5,5 +5,5 @@ export async function proxy(request: NextRequest) {
   return updateSession(request);
 }
 
-// Game API requests keep using the existing direct PostgreSQL flow.
-export const config = { matcher: ["/", "/login", "/account"] };
+// Refresh Auth cookies for every page and API that can read the signed-in user.
+export const config = { matcher: ["/", "/login", "/account", "/records", "/keeps", "/create", "/p/:path*", "/manage/:path*", "/api/questions/:path*"] };

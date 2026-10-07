@@ -27,8 +27,7 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
     let cancelled = false;
     async function load() {
       const token = location.hash.slice(1);
-      if (!token) throw new Error("관리 링크에 접근 키가 없어요.");
-      const response = await fetch(`/api/questions/${id}/manage`, { headers: { "x-manage-token": token } });
+      const response = await fetch(`/api/questions/${id}/manage`, { headers: token ? { "x-manage-token": token } : {} });
       const data = await response.json() as Stats & { error?: string };
       if (!response.ok) throw new Error(data.error || "결과를 불러올 수 없어요.");
       if (!cancelled) setStats(data);
@@ -43,7 +42,8 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
     if (!stats?.hasMore || loadingMore) return;
     setLoadingMore(true); setError("");
     try {
-      const response = await fetch(`/api/questions/${id}/manage?offset=${stats.solvers.length}`, { headers: { "x-manage-token": location.hash.slice(1) } });
+      const token = location.hash.slice(1);
+      const response = await fetch(`/api/questions/${id}/manage?offset=${stats.solvers.length}`, { headers: token ? { "x-manage-token": token } : {} });
       const data = await response.json() as Stats & { error?: string };
       if (!response.ok) throw new Error(data.error || "정답자 목록을 불러올 수 없어요.");
       setStats(current => current ? { ...current, solvers: [...current.solvers, ...data.solvers], hasMore: data.hasMore } : current);

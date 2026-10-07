@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, Lightbulb, Sparkles } from "lucide-react";
 import { StrokeArt } from "@/components/drawing-board";
+import { KeepButton } from "@/components/keep-button";
 import type { Stroke } from "@/lib/game";
 
 type Question = { id: string; type: "word" | "drawing"; topic: string; hint: string; drawing: Stroke[] | null; drawingAspect: number; creator: string };
@@ -29,15 +30,14 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
     const key = `deonjye:session:${id}`;
     let sid = localStorage.getItem(key);
     if (!sid) { sid = crypto.randomUUID(); localStorage.setItem(key, sid); }
-    setSessionId(sid);
-    setNickname(localStorage.getItem("yoiyoi:nickname") || "");
+    const initialNickname = localStorage.getItem("yoiyoi:nickname") || "";
     Promise.all([
       fetch(`/api/questions/${id}`).then(async r => ({ ok: r.ok, data: await r.json() as Question & { error?: string } })),
       fetch(`/api/questions/${id}/result?session=${sid}`).then(r => r.json() as Promise<Result>),
     ]).then(([q, res]) => {
       if (!q.ok) throw new Error(q.data.error || "문제를 찾을 수 없어요.");
-      setQuestion(q.data); setResult(res);
-      if (res.nickname) setNickname(res.nickname);
+      setSessionId(sid); setQuestion(q.data); setResult(res);
+      setNickname(res.nickname || initialNickname);
     }).catch(e => setError(e.message || "문제를 불러오지 못했어요."))
       .finally(() => setLoading(false));
   }, [id]);
@@ -78,6 +78,7 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
       {loading ? <section className="clay-card state-card"><span className="loading-orb">✳</span><p>문제를 열고 있어요...</p></section> : !question ? <section className="clay-card state-card"><h1>문제를 찾을 수 없어요</h1><p>{error}</p><Link href="/create" className="primary-button">내 문제 만들기 <ArrowRight size={18} /></Link></section> : result.solved || result.exhausted ? <>
         <div className="hero-kicker"><Sparkles size={15} /> {result.solved ? "CHALLENGE COMPLETE" : "NEXT TIME!"}</div>
         <div className="hero"><h1>{result.solved ? "잠깐, 진짜" : "아뇨아뇨아뇨아뇨."}{result.solved && <br />}{result.solved && <span className="title-accent">맞혔다고요?</span>}</h1>{!result.solved && <p>다섯 번의 도전이 끝났어요. 정답을 확인해 보세요.</p>}</div>
+        <KeepButton id={id} />
         <section className={`clay-card result-card ${result.solved ? "won" : "finished"}`}>
           {result.solved && <div className="celebrate-scene" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>}
           <div className="success-orb">{result.solved ? <Check size={36} strokeWidth={3} /> : <span>!</span>}</div>
@@ -94,6 +95,7 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
       </> : <>
         <div className="hero-kicker"><Sparkles size={15} /> A LITTLE CHALLENGE FOR YOU</div>
         <div className="hero"><h1>{question.creator ? <>{question.creator}님이 낸<br /></> : <>친구가 낸<br /></>}<span className="title-accent">문제, 맞혀봐요.</span></h1><p>{question.type === "word" ? "주제를 보고 떠오르는 답을 적어보세요." : "그림을 보고 떠오르는 답을 적어보세요."}</p></div>
+        <KeepButton id={id} />
         <section className="clay-card play-card">
           <div className="card-heading"><span className="heading-icon">{question.type === "word" ? "Aa" : "✎"}</span><div><div className="step-label">{question.type === "word" ? "단어 맞히기" : "그림 맞히기"}</div><h2>{question.type === "word" ? "무슨 단어일까요?" : "이 그림은 무엇일까요?"}</h2></div></div>
           {question.topic && <div className="topic-card"><span>주제</span><strong>{question.topic}</strong></div>}

@@ -1,5 +1,6 @@
 import { db, jsonError, normalizeAnswer } from "@/lib/game";
 import { earnedHints, leaderboard } from "@/lib/hints";
+import { currentUser } from "@/lib/current-user";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
@@ -30,11 +31,12 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!nickname || nickname.length > 16) return jsonError("별명을 16자 이내로 입력해 주세요.");
 
   const database = db();
+  const user = await currentUser();
   const now = Date.now();
   const normalized = normalizeAnswer(value);
   const outcome = await database.begin(async (tx) => {
-    await tx`INSERT INTO sessions (id,question_id,nickname,created_at)
-      SELECT ${sessionId},id,${nickname},${now} FROM questions WHERE id=${id}
+    await tx`INSERT INTO sessions (id,question_id,nickname,created_at,user_id)
+      SELECT ${sessionId},id,${nickname},${now},${user?.id ?? null} FROM questions WHERE id=${id}
       ON CONFLICT (id) DO NOTHING`;
     const [session] = await tx`SELECT s.id,s.solved_at,s.nickname,q.answer,q.answer_normalized,q.message,q.creator,q.anonymous
       FROM sessions s JOIN questions q ON q.id=s.question_id
@@ -42,6 +44,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (!session) return { kind: "missing" } satisfies AttemptOutcome;
     if (session.solved_at !== null) return { kind: "already-solved" } satisfies AttemptOutcome;
     if (!session.nickname) await tx`UPDATE sessions SET nickname=${nickname} WHERE id=${sessionId} AND question_id=${id}`;
+    if (user) await tx`UPDATE sessions SET user_id=${user.id} WHERE id=${sessionId} AND question_id=${id} AND user_id IS NULL`;
 
     const [countRow] = await tx`SELECT COUNT(*)::int AS n FROM guesses WHERE session_id=${sessionId} AND question_id=${id}`;
     const attempts = Number(countRow?.n ?? 0);

@@ -19,7 +19,6 @@ export default async function Home() {
       <Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link>
       <nav className="landing-header-nav" aria-label="주요 메뉴">
         <Link href="/create">문제 만들기</Link>
-        <Link href={signedIn ? "/account" : "/login"}>{signedIn ? "내 계정" : "로그인"}</Link>
       </nav>
     </header>
 
@@ -31,9 +30,9 @@ export default async function Home() {
           <p>단어를 정하거나 그림을 그려 보세요.<br />링크 하나면 친구도 바로 도전할 수 있어요.</p>
           <div className="landing-actions">
             <Link className="clay-primary landing-primary" href="/create">문제 만들기 <ArrowRight size={18} aria-hidden="true" /></Link>
-            <Link className="landing-secondary" href={signedIn ? "/account" : "/login"}>{signedIn ? "내 계정 보기" : "카카오·네이버로 로그인"}</Link>
+            <Link className="landing-secondary" href={signedIn ? "/account" : "/login"}>{signedIn ? "마이페이지 보기" : "카카오·네이버로 로그인"}</Link>
           </div>
-          <p className="landing-save-note"><Bookmark size={15} aria-hidden="true" /> 내가 낸 문제와 킵 보관함은 다음 업데이트에서 만나요.</p>
+          <p className="landing-save-note"><Bookmark size={15} aria-hidden="true" /> 로그인하면 내가 낸 문제와 맞힌 기록을 보고, 마음에 드는 문제를 킵할 수 있어요.</p>
         </div>
         <div className="landing-visual" aria-hidden="true">
           <span className="landing-visual-splash landing-visual-splash-a" />

@@ -1,4 +1,5 @@
 import { db, hashToken, jsonError, normalizeAnswer, randomToken, safeStrokes } from "@/lib/game";
+import { currentUser } from "@/lib/current-user";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
@@ -28,9 +29,10 @@ export async function POST(request: Request) {
   const id = randomToken(9);
   const token = randomToken(24);
   const now = Date.now();
+  const user = await currentUser();
   await db()`INSERT INTO questions
-    (id,type,answer,answer_normalized,topic,hint,drawing,drawing_aspect,creator,anonymous,message,manage_hash,created_at)
-    VALUES (${id},${type},${answer},${normalizeAnswer(answer)},${topic},${hint},${type === "drawing" ? JSON.stringify(strokes) : null},${drawingAspect},${creator},${anonymous},${message},${await hashToken(token)},${now})`;
+    (id,type,answer,answer_normalized,topic,hint,drawing,drawing_aspect,creator,anonymous,message,manage_hash,created_at,user_id)
+    VALUES (${id},${type},${answer},${normalizeAnswer(answer)},${topic},${hint},${type === "drawing" ? JSON.stringify(strokes) : null},${drawingAspect},${creator},${anonymous},${message},${await hashToken(token)},${now},${user?.id ?? null})`;
   const origin = new URL(request.url).origin;
   return Response.json({ id, playUrl: `${origin}/p/${id}`, manageUrl: `${origin}/manage/${id}#${token}` }, { status: 201 });
 }
