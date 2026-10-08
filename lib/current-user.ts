@@ -1,8 +1,9 @@
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
+import { cache } from "react";
 
-export async function currentUser() {
+export const currentUser = cache(async () => {
   if (!isSupabaseConfigured()) return null;
   try {
     const client = await createClient();
@@ -11,7 +12,7 @@ export async function currentUser() {
   } catch {
     return null;
   }
-}
+});
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)

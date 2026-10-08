@@ -2,19 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, Check, Copy, ExternalLink, Link2, Pencil, RotateCcw, Type } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Copy, ExternalLink, Link2, Pencil, RotateCcw, Share2, Type } from "lucide-react";
 import { DrawingBoard } from "@/components/drawing-board";
+import { SendToFriend } from "@/components/send-to-friend";
 import type { GameType, Stroke } from "@/lib/game";
 
 type Created = { id: string; playUrl: string; manageUrl: string };
 type ModelContext = { registerTool: (tool: { name: string; title: string; description: string; inputSchema: object; annotations: { readOnlyHint: boolean }; execute: (input: unknown) => Promise<unknown> }, options: { signal: AbortSignal }) => void | Promise<void> };
 
-export default function CreateChallenge({ initialType }: { initialType: GameType }) {
+export default function CreateChallenge({ initialType, defaultCreator }: { initialType: GameType; defaultCreator: string }) {
   const [type, setType] = useState<GameType>(initialType);
   const [answer, setAnswer] = useState("");
   const [topic, setTopic] = useState("");
   const [hint, setHint] = useState("");
-  const [creator, setCreator] = useState("");
+  const [creator, setCreator] = useState(defaultCreator);
   const [message, setMessage] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [drawing, setDrawing] = useState<Stroke[]>([]);
@@ -54,6 +55,15 @@ export default function CreateChallenge({ initialType }: { initialType: GameType
     catch { setError("복사할 수 없어요. 링크를 길게 눌러 복사해 주세요."); }
   }
 
+  async function share() {
+    if (!created) return;
+    if (navigator.share) {
+      try { await navigator.share({ title: "예? 친구에게 온 문제", text: "이 문제, 맞힐 수 있겠어?", url: created.playUrl }); return; }
+      catch (cause) { if (cause instanceof DOMException && cause.name === "AbortError") return; }
+    }
+    await copy(created.playUrl, "play");
+  }
+
   async function create(event: React.FormEvent) {
     event.preventDefault(); setError("");
     if (!answer.trim()) return setError("정답을 입력해 주세요.");
@@ -79,9 +89,10 @@ export default function CreateChallenge({ initialType }: { initialType: GameType
         <div className="hero"><h1>자, 이제 친구한테<br /><span className="title-accent">보여주세요. 후후.</span></h1><p>링크만 보내면 바로 풀 수 있어요. 로그인은 필요 없어요.</p></div>
         <section className="clay-card ready-card"><div className="success-orb"><Check size={32} /></div><div className="step-label">문제 생성 완료</div><h2>{type === "word" ? "단어 맞히기" : "그림 맞히기"}가 기다리고 있어요</h2><p>플레이 링크를 친구에게 공유하세요.</p>
           <div className="share-box"><span className="share-icon"><Link2 size={18} /></span><span className="url-ellipsis">{created.playUrl}</span><button type="button" className="copy-button" onClick={() => copy(created.playUrl, "play")}>{copied === "play" ? <Check size={17} /> : <Copy size={17} />}{copied === "play" ? "복사됨" : "복사"}</button></div>
-          <div className="ready-actions"><a className="primary-button" href={`/p/${created.id}`}>직접 보기 <ArrowRight size={18} /></a><button className="quiet-button" onClick={reset}><RotateCcw size={16} /> 새 문제 만들기</button></div>
+          <div className="ready-actions"><button type="button" className="primary-button" onClick={share}><Share2 size={17} /> 공유하기</button><Link className="quiet-button" href={`/p/${created.id}`}>직접 보기 <ArrowRight size={18} /></Link><button className="quiet-button" onClick={reset}><RotateCcw size={16} /> 새 문제 만들기</button></div>
+          {defaultCreator && <SendToFriend questionId={created.id} />}
         </section>
-        <section className="clay-card manage-callout"><span className="callout-icon"><BarChart3 size={22} strokeWidth={2.4} /></span><div><h3>결과는 여기서 확인해요</h3><p>관리 링크는 출제자만 보관하세요. 잃어버리면 복구할 수 없어요.</p><div className="manage-link-row"><span className="url-ellipsis">{created.manageUrl}</span><div className="manage-link-actions"><button type="button" onClick={() => copy(created.manageUrl, "manage")}>{copied === "manage" ? <Check size={15} /> : <Copy size={15} />}{copied === "manage" ? "복사됨" : "복사"}</button><a href={created.manageUrl}><ExternalLink size={15} /> 바로 이동</a></div></div></div></section>
+        <section className="clay-card manage-callout"><span className="callout-icon"><BarChart3 size={22} strokeWidth={2.4} /></span><div><h3>결과는 여기서 확인해요</h3><p>관리 링크는 출제자만 보관하세요. 잃어버리면 복구할 수 없어요.</p><div className="manage-link-row"><span className="url-ellipsis">{created.manageUrl}</span><div className="manage-link-actions"><button type="button" onClick={() => copy(created.manageUrl, "manage")}>{copied === "manage" ? <Check size={15} /> : <Copy size={15} />}{copied === "manage" ? "복사됨" : "복사"}</button><Link href={created.manageUrl}><ExternalLink size={15} /> 바로 이동</Link></div></div></div></section>
       </> : <>
         <div className="hero"><h1>내 문제,<br /><span className="title-accent">맞힐 수 있겠어?</span></h1></div>
         <div className="steps"><div><span>01</span>문제 만들기</div><i /><div><span>02</span>링크 보내기</div><i /><div><span>03</span>친구가 맞히기</div></div>

@@ -57,7 +57,17 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const correct = normalized === session.answer_normalized;
     await tx`INSERT INTO guesses (id,session_id,question_id,value,normalized,correct,created_at)
       VALUES (${crypto.randomUUID()},${sessionId},${id},${value},${normalized},${correct},${now})`;
-    if (correct) await tx`UPDATE sessions SET solved_at=${now} WHERE id=${sessionId} AND question_id=${id} AND solved_at IS NULL`;
+    if (correct) {
+      await tx`UPDATE sessions SET solved_at=${now} WHERE id=${sessionId} AND question_id=${id} AND solved_at IS NULL`;
+    }
+    if (user && (correct || attempts + 1 >= MAX_ATTEMPTS)) {
+      const invitations = await tx`UPDATE question_invitations SET completed_at=${now}
+        WHERE question_id=${id} AND recipient_id=${user.id} AND completed_at IS NULL RETURNING sender_id`;
+      for (const invite of invitations) {
+        await tx`INSERT INTO app_notifications (id,recipient_id,actor_id,question_id,kind,created_at)
+          VALUES (${crypto.randomUUID()},${invite.sender_id},${user.id},${id},${correct ? "question_solved" : "question_finished"},${now})`;
+      }
+    }
     return {
       kind: "accepted",
       answer: session.answer,
