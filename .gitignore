@@ -38,3 +38,6 @@ yarn-error.log*
 # typescript
 next-env.d.ts
 /dist/
+
+# zip file
+*.zip

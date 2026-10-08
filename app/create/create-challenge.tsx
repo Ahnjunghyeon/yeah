@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, Check, Copy, ExternalLink, Link2, Pencil, RotateCcw, Sparkles, Type } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Copy, ExternalLink, Link2, Pencil, RotateCcw, Type } from "lucide-react";
 import { DrawingBoard } from "@/components/drawing-board";
 import type { GameType, Stroke } from "@/lib/game";
 
@@ -72,10 +72,9 @@ export default function CreateChallenge({ initialType }: { initialType: GameType
 
   function reset() { setCreated(null); setTopic(""); setAnswer(""); setHint(""); setMessage(""); setDrawing([]); setDrawingAspect(500 / 340); setExampleOpen(false); setError(""); }
 
-  return <div className="app-shell">
+  return <div className="app-shell create-shell">
     <header className="topbar"><Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link><span className="topbar-tag">이걸 맞히면 좀 인정.</span></header>
-    <main className="main-wrap">
-      <div className="hero-kicker"><Sparkles size={15} strokeWidth={2.3} /> MAKE A LITTLE CHALLENGE</div>
+    <main className="main-wrap create-main">
       {created ? <>
         <div className="hero"><h1>자, 이제 친구한테<br /><span className="title-accent">보여주세요. 후후.</span></h1><p>링크만 보내면 바로 풀 수 있어요. 로그인은 필요 없어요.</p></div>
         <section className="clay-card ready-card"><div className="success-orb"><Check size={32} /></div><div className="step-label">문제 생성 완료</div><h2>{type === "word" ? "단어 맞히기" : "그림 맞히기"}가 기다리고 있어요</h2><p>플레이 링크를 친구에게 공유하세요.</p>
@@ -84,7 +83,7 @@ export default function CreateChallenge({ initialType }: { initialType: GameType
         </section>
         <section className="clay-card manage-callout"><span className="callout-icon"><BarChart3 size={22} strokeWidth={2.4} /></span><div><h3>결과는 여기서 확인해요</h3><p>관리 링크는 출제자만 보관하세요. 잃어버리면 복구할 수 없어요.</p><div className="manage-link-row"><span className="url-ellipsis">{created.manageUrl}</span><div className="manage-link-actions"><button type="button" onClick={() => copy(created.manageUrl, "manage")}>{copied === "manage" ? <Check size={15} /> : <Copy size={15} />}{copied === "manage" ? "복사됨" : "복사"}</button><a href={created.manageUrl}><ExternalLink size={15} /> 바로 이동</a></div></div></div></section>
       </> : <>
-        <div className="hero"><h1>내 문제,<br /><span className="title-accent">맞힐 수 있겠어?</span></h1><p>{type === "word" ? "단어 하나 정하고 친구한테 던져보세요." : "그림 하나 그려서 친구한테 던져보세요."}</p></div>
+        <div className="hero"><h1>내 문제,<br /><span className="title-accent">맞힐 수 있겠어?</span></h1></div>
         <div className="steps"><div><span>01</span>문제 만들기</div><i /><div><span>02</span>링크 보내기</div><i /><div><span>03</span>친구가 맞히기</div></div>
         <form onSubmit={create} className={`clay-card form-card ${type === "drawing" ? "drawing-mode" : "word-mode"}`}>
           <div className="card-heading"><span className="heading-icon">{type === "word" ? <Type size={22} /> : <Pencil size={22} />}</span><div><div className="step-label">STEP 01 · {type === "word" ? "단어 맞히기" : "그림 맞히기"}</div><h2>{type === "word" ? "어떤 단어를 맞힐까요?" : "친구에게 그림으로 힌트를 주세요"}</h2></div></div>

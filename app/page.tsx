@@ -1,20 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, Bookmark, Pencil, Type } from "lucide-react";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createClient } from "@/lib/supabase/server";
 
-export const dynamic = "force-dynamic";
-
-export default async function Home() {
-  let signedIn = false;
-  if (isSupabaseConfigured()) {
-    try {
-      const supabase = await createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      signedIn = Boolean(user);
-    } catch { /* The game remains available if Auth is temporarily unavailable. */ }
-  }
-  return <div className="app-shell landing-shell" data-ui-style="clay-pistachio">
+export default function Home() {
+  return <div className="app-shell landing-shell home-shell" data-ui-style="clay-pistachio">
     <header className="topbar landing-topbar">
       <Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link>
     </header>
@@ -26,7 +14,6 @@ export default async function Home() {
           <p>단어를 정하거나 그림을 그려 보세요.<br />링크 하나면 친구도 바로 도전할 수 있어요.</p>
           <div className="landing-actions">
             <Link className="clay-primary landing-primary" href="/create">문제 만들기 <ArrowRight size={18} aria-hidden="true" /></Link>
-            <Link className="landing-secondary" href={signedIn ? "/account" : "/login"}>{signedIn ? "마이페이지 보기" : "카카오·네이버로 로그인"}</Link>
           </div>
           <p className="landing-save-note"><Bookmark size={15} aria-hidden="true" /> 로그인하면 내가 낸 문제와 맞힌 기록을 보고, 마음에 드는 문제를 킵할 수 있어요.</p>
         </div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Bookmark, Sparkles } from "lucide-react";
+import { ArrowLeft, Bookmark } from "lucide-react";
 import { KeepButton } from "@/components/keep-button";
 import { currentUser } from "@/lib/current-user";
 import { db } from "@/lib/game";
@@ -17,7 +17,7 @@ export default async function KeepsPage() {
   return <div className="app-shell landing-shell">
     <header className="topbar landing-topbar"><Link href="/" className="brand"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link></header>
     <main className="account-content screen-content">
-      <div className="hero-kicker"><Sparkles size={15} /> KEEP COLLECTION</div>
+      <Link href="/account" className="account-back"><ArrowLeft size={17} aria-hidden="true" /> 마이페이지로</Link>
       <h1>다시 보고 싶은 문제,<br /><span className="title-accent">여기에 킵.</span></h1>
       <p className="account-intro">문제 화면의 ‘이 문제 킵하기’로 보관해요. {saved.length}/5개 사용 중이에요.</p>
       <section className="clay-surface collection-panel"><div className="collection-title"><Bookmark size={20} /><h2>킵 보관함</h2><span>{saved.length}/5</span></div>

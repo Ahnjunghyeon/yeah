@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Check, Pencil, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Pencil } from "lucide-react";
 import { currentUser } from "@/lib/current-user";
 import { db } from "@/lib/game";
 
@@ -23,7 +23,7 @@ export default async function RecordsPage() {
   return <div className="app-shell landing-shell">
     <header className="topbar landing-topbar"><Link href="/" className="brand"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link></header>
     <main className="account-content screen-content">
-      <div className="hero-kicker"><Sparkles size={15} /> MY RECORDS</div>
+      <Link href="/account" className="account-back"><ArrowLeft size={17} aria-hidden="true" /> 마이페이지로</Link>
       <h1>내 기록,<br /><span className="title-accent">이렇게 쌓였어요.</span></h1>
       <p className="account-intro">로그인한 상태에서 만든 문제와 맞힌 문제를 보여드려요. 최근 50개까지 확인할 수 있어요.</p>
       <section className="clay-surface collection-panel"><div className="collection-title"><Pencil size={20} /><h2>내가 낸 문제</h2><span>{made.length}개</span></div>
