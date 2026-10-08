@@ -155,6 +155,7 @@ body,.app-shell{background:#fff;color:var(--ink)}
 
 /* Responsive pass for the existing create, play, result and drawing flows. */
 .guess-row .clay-input{min-width:0;flex:1}
+.guess-row .clay-input{display:block;box-sizing:border-box;min-height:53px;line-height:normal}
 .stats-card .card-heading>div,.play-card .card-heading>div,.form-card .card-heading>div{min-width:0}
 .stats-card .card-heading h2,.answer-reveal,.wrong-card li span,.result-card blockquote,.hint-reveal span{overflow-wrap:anywhere}
 .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -349,3 +350,24 @@ body,.app-shell{background:#fff;color:var(--ink)}
 @media(prefers-reduced-motion:reduce){
   .topbar,.global-profile{transition:none}
 }
+
+/* Names and optional account photos in solved results. */
+.solver-avatar{display:block;flex:none;width:26px;height:26px;object-fit:cover;border-radius:50%;background:#e7eadb;border:1px solid #fff;box-shadow:0 2px 5px #55453723}
+.leaderboard li span .solver-avatar{display:inline-block;vertical-align:middle;margin-right:6px}
+/* A column flex input must retain its own height when the mobile keyboard opens. */
+@media(max-width:600px){.guess-row .clay-input{flex:0 0 53px;width:100%;height:53px}}
+
+/* My page: keep the clay icon beside the greeting at every viewport width. */
+.account-heading{align-items:center;margin:2px 0 18px;gap:18px}
+.account-heading .login-mark{margin:0;flex:none}
+.account-heading h1{min-width:0;font-size:clamp(25px,4.2vw,38px);line-height:1.28;word-break:keep-all}
+@media(max-width:500px){.account-heading{gap:13px}.account-heading .login-mark{width:52px;height:52px}.account-heading h1{font-size:clamp(23px,6vw,31px)}}
+@media(max-width:360px){.account-heading h1{font-size:23px}}
+
+/* Quiet clay loading dots replace the rotating text glyph on the play page. */
+.loading-challenge{display:flex;align-items:center;justify-content:center;gap:10px;height:48px}
+.loading-challenge i{display:block;width:15px;height:15px;border-radius:50%;background:#b8cba2;box-shadow:inset 0 2px 2px #ffffffa8,inset 0 -2px 3px #59724228,0 3px 6px #56614b24;animation:loading-bob 1.25s ease-in-out infinite}
+.loading-challenge i:nth-child(2){background:#efc36e;animation-delay:.15s}
+.loading-challenge i:nth-child(3){background:#b8425f;animation-delay:.3s}
+@keyframes loading-bob{0%,65%,100%{transform:translateY(0);opacity:.7}30%{transform:translateY(-8px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.loading-challenge i{animation:none;opacity:1}}

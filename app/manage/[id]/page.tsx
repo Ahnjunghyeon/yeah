@@ -2,9 +2,9 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, Check, Copy, Sparkles } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Copy } from "lucide-react";
 
-type Solver = { rank: number; nickname: string; attempts: number };
+type Solver = { rank: number; nickname: string; attempts: number; profileImage: string | null };
 type Stats = {
   type: "word" | "drawing";
   answer: string;
@@ -61,7 +61,6 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
   return <div className="app-shell">
     <header className="topbar"><Link href="/" className="brand"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link><span className="topbar-tag">출제자 전용 결과</span></header>
     <main className="main-wrap play-wrap">
-      <div className="hero-kicker"><Sparkles size={15} /> YOUR CHALLENGE</div>
       <div className="hero"><h1>아니, 이걸 맞힌<br /><span className="title-accent">사람이 있다고요?</span></h1><p>친구들의 도전 결과를 확인해 보세요.</p></div>
       {loading ? <section className="clay-card state-card">결과를 불러오는 중...</section> : !stats ?
         <section className="clay-card state-card"><h2>결과를 볼 수 없어요</h2><p>{error}</p><Link className="primary-button" href="/create">새 문제 만들기 <ArrowRight size={18} /></Link></section> : <>
@@ -73,7 +72,7 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
           <section className="clay-card solvers-card">
             <div className="step-label">정답을 맞힌 친구</div>
             <h2>누가 맞혔을까요?</h2>
-            {stats.solvers.length ? <ol>{stats.solvers.map(solver => <li key={solver.rank}><span className="solver-rank">{solver.rank}등</span><strong>{solver.nickname}</strong><span className="solver-attempts">시도: {solver.attempts}번</span></li>)}</ol> : <p>아직 정답자가 없어요. 친구에게 링크를 보내보세요!</p>}
+            {stats.solvers.length ? <ol>{stats.solvers.map(solver => <li key={solver.rank}><span className="solver-rank">{solver.rank}등</span>{solver.profileImage && <img className="solver-avatar" src={solver.profileImage} alt="" referrerPolicy="no-referrer" />}<strong>{solver.nickname}</strong><span className="solver-attempts">시도: {solver.attempts}번</span></li>)}</ol> : <p>아직 정답자가 없어요. 친구에게 링크를 보내보세요!</p>}
             {stats.hasMore && <button className="solver-more" type="button" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "불러오는 중..." : "정답자 더 보기"}</button>}
             <small>시도가 적은 순서 · 같으면 먼저 맞힌 순서예요. 별명은 중복될 수 있어요.</small>
           </section>

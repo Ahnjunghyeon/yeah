@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { ProfileMenu } from "@/components/profile-menu";
 import { SiteFooter } from "@/components/site-footer";
 import { ScrollAwareHeader } from "@/components/scroll-aware-header";
-import { CenterFocusedInput } from "@/components/center-focused-input";
 import { currentUser, displayName, profileImage } from "@/lib/current-user";
 import "./globals.css";
 
@@ -16,5 +15,5 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
-  return <html lang="ko"><body>{children}<ProfileMenu name={user ? displayName(user) : undefined} image={user ? profileImage(user) ?? undefined : undefined} /><ScrollAwareHeader /><CenterFocusedInput /><SiteFooter /></body></html>;
+  return <html lang="ko"><body>{children}<ProfileMenu name={user ? displayName(user) : undefined} image={user ? profileImage(user) ?? undefined : undefined} /><ScrollAwareHeader /><SiteFooter /></body></html>;
 }

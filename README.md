@@ -1,5 +1,9 @@
 # 예? — Next.js + Supabase
 
+### 이번 업데이트: 정답자 프로필
+
+배포 전에 Supabase SQL Editor에서 `db/migrations/20261008_solver_profile.sql`을 실행하세요. 기존 기록을 유지하면서 `sessions.profile_image` 컬럼을 추가합니다. 로그인 상태로 정답을 제출한 사용자부터 제공자 닉네임과 동의한 프로필 사진이 저장됩니다. 기존 정답자 사진은 자동으로 채워지지 않습니다.
+
 링크로 단어·그림 문제를 만들고, 친구들이 최대 5번 도전할 수 있는 게임입니다. Next.js API가 Supabase PostgreSQL에 직접 연결합니다.
 
 ## 화면과 현재 구현 범위

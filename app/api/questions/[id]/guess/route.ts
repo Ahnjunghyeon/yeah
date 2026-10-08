@@ -1,6 +1,6 @@
 import { db, jsonError, normalizeAnswer } from "@/lib/game";
 import { earnedHints, leaderboard } from "@/lib/hints";
-import { currentUser } from "@/lib/current-user";
+import { accountNickname, currentUser, profileImage } from "@/lib/current-user";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
@@ -28,23 +28,27 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const nickname = typeof body.nickname === "string" ? body.nickname.trim() : "";
   if (!value || value.length > 40 || !normalizeAnswer(value)) return jsonError("답을 40자 이내로 입력해 주세요.");
   if (typeof sessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(sessionId)) return jsonError("플레이 정보를 확인할 수 없어요.");
-  if (!nickname || nickname.length > 16) return jsonError("별명을 16자 이내로 입력해 주세요.");
-
   const database = db();
   const user = await currentUser();
+  const playerName = user ? accountNickname(user) : nickname;
+  if (!playerName || playerName.length > 16) return jsonError("이름을 16자 이내로 입력해 주세요.");
+  const playerImage = user ? profileImage(user) : null;
   const now = Date.now();
   const normalized = normalizeAnswer(value);
   const outcome = await database.begin(async (tx) => {
-    await tx`INSERT INTO sessions (id,question_id,nickname,created_at,user_id)
-      SELECT ${sessionId},id,${nickname},${now},${user?.id ?? null} FROM questions WHERE id=${id}
+    await tx`INSERT INTO sessions (id,question_id,nickname,profile_image,created_at,user_id)
+      SELECT ${sessionId},id,${playerName},${playerImage},${now},${user?.id ?? null} FROM questions WHERE id=${id}
       ON CONFLICT (id) DO NOTHING`;
-    const [session] = await tx`SELECT s.id,s.solved_at,s.nickname,q.answer,q.answer_normalized,q.message,q.creator,q.anonymous
+    const [session] = await tx`SELECT s.id,s.solved_at,s.nickname,s.user_id,q.answer,q.answer_normalized,q.message,q.creator,q.anonymous
       FROM sessions s JOIN questions q ON q.id=s.question_id
       WHERE s.id=${sessionId} AND s.question_id=${id} FOR UPDATE OF s`;
     if (!session) return { kind: "missing" } satisfies AttemptOutcome;
     if (session.solved_at !== null) return { kind: "already-solved" } satisfies AttemptOutcome;
-    if (!session.nickname) await tx`UPDATE sessions SET nickname=${nickname} WHERE id=${sessionId} AND question_id=${id}`;
-    if (user) await tx`UPDATE sessions SET user_id=${user.id} WHERE id=${sessionId} AND question_id=${id} AND user_id IS NULL`;
+    if (user && (session.user_id === null || session.user_id === user.id)) {
+      await tx`UPDATE sessions SET nickname=${playerName},profile_image=${playerImage},user_id=${user.id} WHERE id=${sessionId} AND question_id=${id}`;
+    } else if (!session.nickname) {
+      await tx`UPDATE sessions SET nickname=${playerName} WHERE id=${sessionId} AND question_id=${id}`;
+    }
 
     const [countRow] = await tx`SELECT COUNT(*)::int AS n FROM guesses WHERE session_id=${sessionId} AND question_id=${id}`;
     const attempts = Number(countRow?.n ?? 0);
@@ -59,7 +63,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       answer: session.answer,
       correct,
       attempts: attempts + 1,
-      nickname: session.nickname || nickname,
+      nickname: user && (session.user_id === null || session.user_id === user.id) ? playerName : session.nickname || playerName,
       message: session.message,
       creator: session.creator,
       anonymous: session.anonymous,

@@ -47,6 +47,12 @@ export function displayName(user: User) {
     ?? "예? 사용자";
 }
 
+export function accountNickname(user: User) {
+  // Prefer the provider's nickname over a real name or an email-derived display name.
+  return (firstText(user, ["nickname", "preferred_username", "user_name", "display_name"])
+    ?? displayName(user)).slice(0, 16);
+}
+
 export function profileImage(user: User) {
   const value = firstText(user, ["avatar_url", "picture", "profile_image", "profile_image_url", "thumbnail_image_url"]);
   if (!value) return null;

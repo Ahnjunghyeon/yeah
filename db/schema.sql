@@ -40,6 +40,7 @@ CREATE INDEX IF NOT EXISTS guesses_session_question_idx ON guesses(session_id, q
 -- Existing anonymous rows remain unclaimed. New signed-in activity is linked by Auth user ID.
 ALTER TABLE questions ADD COLUMN IF NOT EXISTS user_id UUID;
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS user_id UUID;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS profile_image TEXT;
 CREATE INDEX IF NOT EXISTS questions_user_created_idx ON questions(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS sessions_user_created_idx ON sessions(user_id, created_at DESC);
 
