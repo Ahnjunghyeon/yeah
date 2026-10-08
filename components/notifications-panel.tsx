@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCheck } from "lucide-react";
 import { FriendFace } from "@/components/friends-panel";
+import { readApiResponse } from "@/lib/read-api-response";
 
 type Item = { id: string; kind: "friend_request" | "friend_accept" | "question_invite" | "question_solved" | "question_finished"; questionId: string | null; name: string; image: string | null; read: boolean; createdAt: number };
 type Inbox = { unread: number; items: Item[] };
@@ -15,9 +16,9 @@ export function NotificationsPanel() {
   const [error, setError] = useState("");
   const load = useCallback(async () => {
     const response = await fetch("/api/notifications", { cache: "no-store" });
-    const value = await response.json() as Inbox & { error?: string };
-    if (!response.ok) throw new Error(value.error || "알림을 불러오지 못했어요.");
+    const value = await readApiResponse<Inbox>(response);
     setInbox(value);
+    setError("");
   }, []);
   useEffect(() => {
     const start = window.setTimeout(() => { void load().catch(cause => setError(cause instanceof Error ? cause.message : "알림을 불러오지 못했어요.")); }, 0);
@@ -25,9 +26,10 @@ export function NotificationsPanel() {
     return () => { window.clearTimeout(start); window.clearInterval(timer); };
   }, [load]);
   async function markRead(id?: string) {
-    try { await fetch("/api/notifications", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(id ? { id } : { all: true }), keepalive: true });
+    try { const response = await fetch("/api/notifications", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(id ? { id } : { all: true }), keepalive: true });
+      await readApiResponse<{ read: boolean }>(response);
       setInbox(value => value ? { unread: id ? Math.max(0, value.unread - (value.items.find(item => item.id === id)?.read ? 0 : 1)) : 0, items: value.items.map(item => !id || item.id === id ? { ...item, read: true } : item) } : value);
-    } catch { /* refreshed on next poll */ }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "알림을 확인하지 못했어요."); }
   }
   return <section className="clay-surface collection-panel"><div className="collection-title"><h2>알림</h2><span>{inbox?.unread ?? 0}개 안 읽음</span></div>
     {!!inbox?.unread && <button type="button" className="notification-read-all" onClick={() => void markRead()}><CheckCheck size={16} /> 모두 읽음</button>}

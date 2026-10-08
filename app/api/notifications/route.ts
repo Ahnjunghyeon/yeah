@@ -1,11 +1,13 @@
 import { currentUser } from "@/lib/current-user";
 import { db, jsonError } from "@/lib/game";
 import { ensureProfile } from "@/lib/social";
+import { socialApiError } from "@/lib/social-api-error";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
 
 export async function GET(request: Request) {
+  try {
   const user = await currentUser();
   if (!user) return jsonError("로그인이 필요해요.", 401);
   if (new URL(request.url).searchParams.get("count") === "1") {
@@ -24,9 +26,11 @@ export async function GET(request: Request) {
     name: item.nickname, image: item.profile_image, createdAt: Number(item.created_at),
     read: item.read_at !== null,
   })) });
+  } catch (error) { return socialApiError("notifications GET", error); }
 }
 
 export async function PATCH(request: Request) {
+  try {
   const user = await currentUser();
   if (!user) return jsonError("로그인이 필요해요.", 401);
   let body: { id?: unknown; all?: unknown };
@@ -38,4 +42,5 @@ export async function PATCH(request: Request) {
     await db()`UPDATE app_notifications SET read_at=${now} WHERE id=${body.id} AND recipient_id=${user.id} AND read_at IS NULL`;
   } else return jsonError("알림을 확인해 주세요.");
   return Response.json({ read: true });
+  } catch (error) { return socialApiError("notifications PATCH", error); }
 }

@@ -1,28 +1,41 @@
 import { currentUser } from "@/lib/current-user";
 import { db, jsonError } from "@/lib/game";
 import { ensureProfile, friendPair } from "@/lib/social";
+import { socialApiError } from "@/lib/social-api-error";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
 
-type Input = { action?: unknown; code?: unknown; userId?: unknown };
+type Input = { action?: unknown; userId?: unknown };
 
-export async function GET() {
+export async function GET(request: Request) {
+  try {
   const user = await currentUser();
   if (!user) return jsonError("로그인이 필요해요.", 401);
-  const profile = await ensureProfile(user);
+  const search = new URL(request.url).searchParams.get("search")?.trim() ?? "";
+  if (search) {
+    if (search.length < 2 || search.length > 30) return jsonError("이름을 두 글자 이상 입력해 주세요.");
+    const matches = await db()`SELECT user_id,nickname,profile_image,RIGHT(friend_code,4) AS suffix
+      FROM user_profiles WHERE user_id<>${user.id} AND strpos(lower(nickname),lower(${search}))>0
+      ORDER BY nickname,user_id LIMIT 12`;
+    return Response.json({ results: matches.map(row => ({ id: row.user_id, name: row.nickname,
+      image: row.profile_image, suffix: row.suffix })) });
+  }
+  await ensureProfile(user);
   const rows = await db()`SELECT p.user_id,p.nickname,p.profile_image,f.status,f.requested_by
     FROM friendships f JOIN user_profiles p ON p.user_id=CASE WHEN f.user_low=${user.id} THEN f.user_high ELSE f.user_low END
     WHERE f.user_low=${user.id} OR f.user_high=${user.id}
     ORDER BY f.created_at DESC LIMIT 100`;
-  return Response.json({ friendCode: profile.friend_code,
+  return Response.json({
     friends: rows.filter(row => row.status === "accepted").map(row => ({ id: row.user_id, name: row.nickname, image: row.profile_image })),
     incoming: rows.filter(row => row.status === "pending" && row.requested_by !== user.id).map(row => ({ id: row.user_id, name: row.nickname, image: row.profile_image })),
     outgoing: rows.filter(row => row.status === "pending" && row.requested_by === user.id).map(row => ({ id: row.user_id, name: row.nickname, image: row.profile_image })),
   });
+  } catch (error) { return socialApiError("friends GET", error); }
 }
 
 export async function POST(request: Request) {
+  try {
   const user = await currentUser();
   if (!user) return jsonError("로그인이 필요해요.", 401);
   let body: Input;
@@ -31,11 +44,10 @@ export async function POST(request: Request) {
   await ensureProfile(user);
   const now = Date.now();
   if (body.action === "request") {
-    const code = typeof body.code === "string" ? body.code.trim().toLowerCase() : "";
-    if (!/^[0-9a-f]{16}$/.test(code)) return jsonError("친구 코드를 확인해 주세요.");
-    const [target] = await database`SELECT user_id FROM user_profiles WHERE friend_code=${code} LIMIT 1`;
-    if (!target) return jsonError("이 코드를 쓰는 친구가 없어요.", 404);
-    if (target.user_id === user.id) return jsonError("내 코드는 추가할 수 없어요.");
+    const targetId = typeof body.userId === "string" ? body.userId : "";
+    if (!/^[0-9a-f-]{36}$/i.test(targetId) || targetId === user.id) return jsonError("친구를 확인해 주세요.");
+    const [target] = await database`SELECT user_id FROM user_profiles WHERE user_id=${targetId} LIMIT 1`;
+    if (!target) return jsonError("해당 사용자를 찾지 못했어요.", 404);
     const [low, high] = friendPair(user.id, target.user_id);
     const added = await database.begin(async tx => {
       const rows = await tx`INSERT INTO friendships (user_low,user_high,requested_by,status,created_at)
@@ -63,9 +75,11 @@ export async function POST(request: Request) {
     return accepted ? Response.json({ accepted: true }) : jsonError("수락할 요청이 없어요.", 404);
   }
   return jsonError("지원하지 않는 요청이에요.");
+  } catch (error) { return socialApiError("friends POST", error); }
 }
 
 export async function DELETE(request: Request) {
+  try {
   const user = await currentUser();
   if (!user) return jsonError("로그인이 필요해요.", 401);
   const targetId = new URL(request.url).searchParams.get("userId") ?? "";
@@ -73,4 +87,5 @@ export async function DELETE(request: Request) {
   const [low, high] = friendPair(user.id, targetId);
   const rows = await db()`DELETE FROM friendships WHERE user_low=${low} AND user_high=${high} RETURNING user_low`;
   return rows.length ? Response.json({ removed: true }) : jsonError("친구나 요청을 찾을 수 없어요.", 404);
+  } catch (error) { return socialApiError("friends DELETE", error); }
 }
