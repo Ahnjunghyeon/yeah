@@ -31,9 +31,9 @@ export function NotificationsPanel() {
       setInbox(value => value ? { unread: id ? Math.max(0, value.unread - (value.items.find(item => item.id === id)?.read ? 0 : 1)) : 0, items: value.items.map(item => !id || item.id === id ? { ...item, read: true } : item) } : value);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "알림을 확인하지 못했어요."); }
   }
-  return <section className="clay-surface collection-panel"><div className="collection-title"><h2>알림</h2><span>{inbox?.unread ?? 0}개 안 읽음</span></div>
+  return <section className="clay-surface collection-panel notification-panel"><div className="collection-title"><h2>알림</h2><span>{inbox?.unread ?? 0}개 안 읽음</span></div>
     {!!inbox?.unread && <button type="button" className="notification-read-all" onClick={() => void markRead()}><CheckCheck size={16} /> 모두 읽음</button>}
-    {inbox?.items.length ? <ul className="notification-list">{inbox.items.map(item => <li key={item.id} className={item.read ? "" : "unread"}><Link href={destination(item)} onClick={() => void markRead(item.id)}><FriendFace friend={{ id: item.id, name: item.name, image: item.image }} /><span><strong>{description(item)}</strong><small>{new Date(item.createdAt).toLocaleString("ko-KR")}</small></span></Link></li>)}</ul> : <p className="collection-empty">{inbox ? "아직 새로운 소식이 없어요." : "소식을 불러오는 중이에요."}</p>}
+    {inbox?.items.length ? <ul className="notification-list">{inbox.items.map(item => <li key={item.id} className={item.read ? "" : "unread"}><Link href={destination(item)} onClick={() => void markRead(item.id)}><FriendFace friend={{ id: item.id, name: item.name, image: item.image }} /><span><strong>{description(item)}</strong><small>{new Date(item.createdAt).toLocaleString("ko-KR")}</small></span></Link></li>)}</ul> : <p className="collection-empty">{error ? "소식을 불러오지 못했어요." : inbox ? "아직 새로운 소식이 없어요." : "소식을 불러오는 중이에요."}</p>}
     {error && <p className="social-message" role="alert">{error}</p>}
   </section>;
 }

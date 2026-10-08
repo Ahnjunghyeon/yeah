@@ -2,31 +2,35 @@ import { currentUser } from "@/lib/current-user";
 import { db, jsonError } from "@/lib/game";
 import { ensureProfile, friendPair } from "@/lib/social";
 import { socialApiError } from "@/lib/social-api-error";
+import { friendTag, parseFriendSearch } from "@/lib/friend-identity";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
 
-type Input = { action?: unknown; userId?: unknown };
+type Input = { action?: unknown; userId?: unknown; name?: unknown; tag?: unknown };
 
 export async function GET(request: Request) {
   try {
   const user = await currentUser();
   if (!user) return jsonError("로그인이 필요해요.", 401);
-  const search = new URL(request.url).searchParams.get("search")?.trim() ?? "";
-  if (search) {
-    if (search.length < 2 || search.length > 30) return jsonError("이름을 두 글자 이상 입력해 주세요.");
-    const matches = await db()`SELECT user_id,nickname,profile_image,RIGHT(friend_code,4) AS suffix
-      FROM user_profiles WHERE user_id<>${user.id} AND strpos(lower(nickname),lower(${search}))>0
+  const search = new URL(request.url).searchParams.get("search");
+  if (search !== null) {
+    const identity = parseFriendSearch(search);
+    if (!identity) return jsonError("이름과 #숫자 4자리를 함께 입력해 주세요.");
+    const matches = await db()`SELECT user_id,nickname,profile_image,friend_code
+      FROM user_profiles WHERE user_id<>${user.id}
+      AND lower(nickname)=lower(${identity.name})
+      AND RIGHT('0000' || regexp_replace(friend_code,'[^0-9]','','g'),4)=${identity.tag}
       ORDER BY nickname,user_id LIMIT 12`;
     return Response.json({ results: matches.map(row => ({ id: row.user_id, name: row.nickname,
-      image: row.profile_image, suffix: row.suffix })) });
+      image: row.profile_image, tag: friendTag(row.friend_code) })) });
   }
-  await ensureProfile(user);
+  const profile = await ensureProfile(user);
   const rows = await db()`SELECT p.user_id,p.nickname,p.profile_image,f.status,f.requested_by
     FROM friendships f JOIN user_profiles p ON p.user_id=CASE WHEN f.user_low=${user.id} THEN f.user_high ELSE f.user_low END
     WHERE f.user_low=${user.id} OR f.user_high=${user.id}
     ORDER BY f.created_at DESC LIMIT 100`;
-  return Response.json({
+  return Response.json({ identity: { name: profile.nickname, tag: friendTag(profile.friend_code) },
     friends: rows.filter(row => row.status === "accepted").map(row => ({ id: row.user_id, name: row.nickname, image: row.profile_image })),
     incoming: rows.filter(row => row.status === "pending" && row.requested_by !== user.id).map(row => ({ id: row.user_id, name: row.nickname, image: row.profile_image })),
     outgoing: rows.filter(row => row.status === "pending" && row.requested_by === user.id).map(row => ({ id: row.user_id, name: row.nickname, image: row.profile_image })),
@@ -46,7 +50,12 @@ export async function POST(request: Request) {
   if (body.action === "request") {
     const targetId = typeof body.userId === "string" ? body.userId : "";
     if (!/^[0-9a-f-]{36}$/i.test(targetId) || targetId === user.id) return jsonError("친구를 확인해 주세요.");
-    const [target] = await database`SELECT user_id FROM user_profiles WHERE user_id=${targetId} LIMIT 1`;
+    const identity = typeof body.name === "string" && typeof body.tag === "string"
+      ? parseFriendSearch(`${body.name}#${body.tag}`) : null;
+    if (!identity) return jsonError("이름과 #숫자 4자리를 확인해 주세요.");
+    const [target] = await database`SELECT user_id FROM user_profiles
+      WHERE user_id=${targetId} AND lower(nickname)=lower(${identity.name})
+      AND RIGHT('0000' || regexp_replace(friend_code,'[^0-9]','','g'),4)=${identity.tag} LIMIT 1`;
     if (!target) return jsonError("해당 사용자를 찾지 못했어요.", 404);
     const [low, high] = friendPair(user.id, target.user_id);
     const added = await database.begin(async tx => {

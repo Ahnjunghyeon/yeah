@@ -31,7 +31,7 @@ export function SendToFriend({ questionId }: { questionId: string }) {
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : "잠시 후 다시 시도해 주세요."); }
     finally { setBusy(null); }
   }
-  return <div className="friend-send"><button type="button" className="quiet-button" onClick={() => void toggle()} aria-expanded={open}><Send size={16} /> 친구에게 보내기</button>
+  return <div className="friend-send"><button type="button" className="ready-friend-button" onClick={() => void toggle()} aria-expanded={open}><Send size={18} /> 친구에게 보내기</button>
     {open && <div className="friend-send-list">{friends === null ? <p>친구 목록을 불러오는 중이에요.</p> : friends.length ? friends.map(friend => <button type="button" key={friend.id} onClick={() => void send(friend)} disabled={!!busy}><FriendFace friend={friend} /><span>{friend.name}</span><Send size={15} /></button>) : <p>아직 친구가 없어요. <Link href="/friends">친구 추가하기</Link></p>}{message && <p role="status" className="social-message">{message}</p>}</div>}
   </div>;
 }

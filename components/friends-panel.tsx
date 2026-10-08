@@ -1,20 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Check, Search, UserPlus, UserX } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Copy, Search, UserPlus, UserX } from "lucide-react";
 import { readApiResponse } from "@/lib/read-api-response";
+import { parseFriendSearch } from "@/lib/friend-identity";
 
 type Friend = { id: string; name: string; image: string | null };
-type Match = Friend & { suffix: string };
-type Data = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
+type Match = Friend & { tag: string };
+type Data = { identity: { name: string; tag: string }; friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
 
 export function FriendsPanel() {
   const [data, setData] = useState<Data | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Match[]>([]);
+  const [searched, setSearched] = useState(false);
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const searchVersion = useRef(0);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/friends", { cache: "no-store" });
@@ -26,33 +29,39 @@ export function FriendsPanel() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  useEffect(() => {
+  async function search(event: React.FormEvent) {
+    event.preventDefault();
     const name = query.trim();
-    if (name.length < 2) {
-      const timer = window.setTimeout(() => { setResults([]); setSearching(false); }, 0);
-      return () => window.clearTimeout(timer);
+    if (!parseFriendSearch(name)) {
+      setMessage("친구의 이름과 #숫자 4자리를 함께 입력해 주세요.");
+      setSearched(false);
+      return;
     }
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setSearching(true);
-      try {
-        const response = await fetch(`/api/friends?search=${encodeURIComponent(name)}`, { signal: controller.signal });
-        const value = await readApiResponse<{ results: Match[] }>(response);
-        setResults(value.results);
-        setMessage("");
-      } catch (cause) {
-        if (!controller.signal.aborted) setMessage(cause instanceof Error ? cause.message : "친구를 찾지 못했어요.");
-      } finally { if (!controller.signal.aborted) setSearching(false); }
-    }, 300);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query]);
+    const requestId = ++searchVersion.current;
+    setSearching(true); setSearched(true); setMessage(""); setResults([]);
+    try {
+      const response = await fetch(`/api/friends?search=${encodeURIComponent(name)}`, { cache: "no-store" });
+      const value = await readApiResponse<{ results: Match[] }>(response);
+      if (searchVersion.current === requestId) setResults(value.results);
+    } catch (cause) { if (searchVersion.current === requestId) setMessage(cause instanceof Error ? cause.message : "친구를 찾지 못했어요."); }
+    finally { if (searchVersion.current === requestId) setSearching(false); }
+  }
+
+  async function copyIdentity() {
+    if (!data) return;
+    try { await navigator.clipboard.writeText(`${data.identity.name} #${data.identity.tag}`); setMessage("내 친구 ID를 복사했어요."); }
+    catch { setMessage("복사하지 못했어요. 친구 ID를 길게 눌러 복사해 주세요."); }
+  }
 
   async function act(action: "request" | "accept" | "remove", userId: string) {
     setBusy(true); setMessage("");
     try {
+      const selected = results.find(friend => friend.id === userId);
       const response = await fetch(action === "remove" ? `/api/friends?userId=${encodeURIComponent(userId)}` : "/api/friends", {
         method: action === "remove" ? "DELETE" : "POST", headers: { "content-type": "application/json" },
-        ...(action !== "remove" ? { body: JSON.stringify({ action, userId }) } : {}),
+        ...(action !== "remove" ? { body: JSON.stringify(action === "request"
+          ? { action, userId, name: selected?.name, tag: selected?.tag }
+          : { action, userId }) } : {}),
       });
       await readApiResponse<{ sent?: boolean; accepted?: boolean; removed?: boolean }>(response);
       await load();
@@ -71,14 +80,17 @@ export function FriendsPanel() {
   return <div className="friend-panels">
     <section className="clay-surface collection-panel friend-search-panel">
       <div className="collection-title"><UserPlus size={20} /><h2>친구 추가</h2></div>
-      <p className="social-help">친구 이름을 검색해 프로필을 확인하고 요청해 보세요.</p>
-      <label className="friend-search-label" htmlFor="friend-search">친구 이름</label>
-      <div className="friend-search-field"><Search size={19} aria-hidden="true" /><input id="friend-search" className="clay-input" value={query} onChange={event => { const value = event.target.value; setQuery(value); setResults([]); setSearching(value.trim().length >= 2); }} maxLength={30} autoComplete="off" placeholder="이름을 두 글자 이상 입력" /></div>
-      {query.trim().length >= 2 && <div className="friend-search-results" aria-live="polite">
+      <p className="social-help">이름과 친구 ID를 함께 입력하면 바로 요청할 수 있어요.</p>
+      <div className="friend-self-tag"><div><small>내 친구 ID</small><strong>{data ? <>{data.identity.name}<span>#{data.identity.tag}</span></> : "불러오는 중이에요"}</strong></div><button type="button" onClick={() => void copyIdentity()} disabled={!data}><Copy size={16} /> 복사</button></div>
+      <form className="friend-search-form" onSubmit={event => void search(event)}>
+        <div className="friend-search-row"><label className="friend-search-label" htmlFor="friend-search">친구 이름</label><div className="friend-search-field"><input id="friend-search" className="clay-input" value={query} onChange={event => { ++searchVersion.current; setQuery(event.target.value); setResults([]); setSearching(false); setSearched(false); }} maxLength={30} autoComplete="off" placeholder="예: 안중현 #8402" /><button type="submit" disabled={searching} aria-label="친구 검색"><Search size={20} /></button></div></div>
+        <p className="friend-search-hint">친구의 이름 #0000으로 검색해보세요.</p>
+      </form>
+      {searched && <div className="friend-search-results" aria-live="polite">
         {searching ? <p className="friend-search-state">친구를 찾는 중이에요…</p> : results.length ? <ul className="friend-list">{results.map(friend => <li key={friend.id}>
-          <FriendFace friend={friend} /><span className="friend-search-identity"><strong>{friend.name}</strong><small>#{friend.suffix}</small></span>
+          <FriendFace friend={friend} /><span className="friend-search-identity"><strong>{friend.name}<span>#{friend.tag}</span></strong></span>
           {relation(friend.id) ? <span className="friend-relation">{relation(friend.id)}</span> : <button type="button" disabled={busy || !data} onClick={() => void act("request", friend.id)}><UserPlus size={16} /> 요청</button>}
-        </li>)}</ul> : <p className="friend-search-state">일치하는 친구가 없어요. 상대방이 예?에 로그인했는지 확인해 주세요.</p>}
+        </li>)}</ul> : <p className="friend-search-state">일치하는 친구가 없어요. 이름과 친구 ID를 확인해 주세요.</p>}
       </div>}
       {message && <p className="social-message" role="status">{message}</p>}
     </section>
