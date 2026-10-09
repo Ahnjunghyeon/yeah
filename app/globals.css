@@ -507,3 +507,30 @@ body:has(.settings-shell)>.settings-shell{flex:1;min-height:0;width:100%}
 .settings-link:hover{background:#fff9e8}.settings-link svg{color:#9b3851}.settings-logout{color:#9b3851}
 html[data-reduce-motion="true"] *,html[data-reduce-motion="true"] *::before,html[data-reduce-motion="true"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 @media(max-width:520px){.settings-toggle{gap:9px}.settings-toggle small{font-size:11px}}
+
+/* Record actions share one compact shape, with a distinct color for each task. */
+.collection-panel .made-row .collection-result{padding:6px 9px;border:1px solid #dba9b7;border-radius:9px;background:#fff0f2;color:#842441;font-size:12px;box-shadow:inset 0 1px #fff,0 2px 5px #85334918;transition:background .18s ease,transform .18s ease}
+.collection-panel .made-row>a:hover .collection-result{background:#f9dbe3;transform:translateX(2px)}
+.collection-panel .record-actions{gap:8px;margin-top:1px}
+.collection-panel .record-actions .collection-play,.collection-panel .record-actions .ready-friend-button,.collection-panel .record-actions .record-delete{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:max-content;min-height:40px;margin:0;padding:8px 12px;border-radius:11px;border:1px solid transparent;font:800 12px/1.2 "Pretendard Variable",Pretendard,sans-serif;white-space:nowrap;box-shadow:inset 0 1px #fff9,0 3px 7px #40372f17;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
+.collection-panel .record-actions .collection-play{background:#e8efdf;border-color:#cfddbd;color:#375438}
+.collection-panel .record-actions .ready-friend-button{background:#e7edf8;border-color:#cbd8ea;color:#315278}
+.collection-panel .record-actions .record-delete{background:#f9e9e5;border-color:#efceca;color:#912d48}
+.collection-panel .record-actions .collection-play:hover,.collection-panel .record-actions .ready-friend-button:hover,.collection-panel .record-actions .record-delete:hover{transform:translateY(-2px);box-shadow:inset 0 1px #fff9,0 5px 10px #40372f26}
+.collection-panel .record-actions .friend-send{flex:none}
+.collection-panel .record-actions .ready-friend-button svg{width:15px;height:15px}
+@media(max-width:380px){.collection-panel .record-actions{gap:6px}.collection-panel .record-actions .collection-play,.collection-panel .record-actions .ready-friend-button,.collection-panel .record-actions .record-delete{padding-inline:9px;font-size:11px}}
+
+/* Keep sits beside the result title while leaving enough room for small phones. */
+.play-result-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+.play-result-heading .hero{flex:1;min-width:0}
+.play-result-heading .keep-action{flex:none;max-width:43%;margin:0 0 4px;align-items:flex-end}
+.play-result-heading .keep-toggle{justify-content:center;text-align:center;white-space:normal;word-break:keep-all}
+.play-result-heading .keep-error{max-width:190px;text-align:right}
+@media(max-width:600px){.play-result-heading.is-solved .hero h1{font-size:clamp(25px,7vw,38px);line-height:1.26}.play-result-heading .keep-action{max-width:44%}.play-result-heading .keep-toggle{padding:8px 10px;font-size:11px;gap:5px}}
+@media(max-width:350px){.play-result-heading{gap:6px}.play-result-heading.is-solved .hero h1{font-size:24px}.play-result-heading .keep-toggle{font-size:10px;padding-inline:7px}}
+
+/* Make the current player's rank readable at a glance. */
+.leaderboard li.is-you{margin:5px -5px 2px;padding:10px;border:1px solid #b7cda7;border-radius:12px;background:linear-gradient(145deg,#ecf5e5,#dceccb);box-shadow:inset 0 1px #fff,0 3px 9px #47613b1c;color:#253e31}
+.leaderboard li.is-you b,.leaderboard li.is-you strong{color:#264b34}
+.leaderboard-you{display:inline-flex;align-items:center;justify-content:center;margin-left:7px;padding:3px 7px;border-radius:20px;background:#3d6848;color:#fff;font-size:10px;font-style:normal;font-weight:850;line-height:1.2;vertical-align:middle}

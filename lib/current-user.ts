@@ -25,12 +25,26 @@ function profileSources(user: User) {
   const identity = user.identities?.find(item => item.provider === provider)
     ?? user.identities?.find(item => item.provider.includes("naver") || item.provider.includes("kakao"));
   const sources = [record(identity?.identity_data), record(user.user_metadata)];
-  return sources.flatMap(source => {
-    if (!source) return [];
-    const account = record(source.kakao_account);
-    return [source, record(source.response), record(source.profile), account, record(account?.profile)]
-      .filter((value): value is Record<string, unknown> => value !== null);
-  });
+  // Providers can wrap userinfo in response/profile/user_metadata. Keep the
+  // active identity first so a linked account does not overwrite its name.
+  const profiles: Record<string, unknown>[] = [];
+  for (const source of sources) {
+    if (!source) continue;
+    const queue: Array<{ value: Record<string, unknown>; depth: number }> = [{ value: source, depth: 0 }];
+    const seen = new Set<Record<string, unknown>>();
+    while (queue.length) {
+      const { value, depth } = queue.shift()!;
+      if (seen.has(value)) continue;
+      seen.add(value);
+      profiles.push(value);
+      if (depth >= 3) continue;
+      for (const key of ["response", "profile", "kakao_account", "userinfo", "user_info", "user_metadata", "raw_user_meta_data"]) {
+        const nested = record(value[key]);
+        if (nested) queue.push({ value: nested, depth: depth + 1 });
+      }
+    }
+  }
+  return profiles;
 }
 
 function firstText(user: User, keys: string[]) {

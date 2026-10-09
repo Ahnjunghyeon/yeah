@@ -89,8 +89,10 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
     <header className="topbar"><Link href="/" className="brand"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link><span className="topbar-tag">이걸 맞히면 좀 인정.</span></header>
     <main className="main-wrap play-wrap">
       {loading ? <section className="clay-card state-card" role="status" aria-live="polite"><span className="loading-challenge" aria-hidden="true"><i /><i /><i /></span><p>문제를 열고 있어요...</p></section> : !question ? <section className="clay-card state-card"><h1>문제를 찾을 수 없어요</h1><p>{error}</p><Link href="/create" className="primary-button">내 문제 만들기 <ArrowRight size={18} /></Link></section> : result.solved || result.exhausted ? <>
-        <div className="hero"><h1>{result.solved ? "잠깐, 진짜" : "아뇨아뇨아뇨아뇨."}{result.solved && <br />}{result.solved && <span className="title-accent">맞혔다고요?</span>}</h1>{!result.solved && <p>다섯 번의 도전이 끝났어요. 정답을 확인해 보세요.</p>}</div>
-        <KeepButton id={id} />
+        <div className={`play-result-heading${result.solved ? " is-solved" : ""}`}>
+          <div className="hero"><h1>{result.solved ? "잠깐, 진짜" : "아뇨아뇨아뇨아뇨."}{result.solved && <br />}{result.solved && <span className="title-accent">맞혔다고요?</span>}</h1>{!result.solved && <p>다섯 번의 도전이 끝났어요. 정답을 확인해 보세요.</p>}</div>
+          <KeepButton id={id} />
+        </div>
         <section className={`clay-card result-card ${result.solved ? "won" : "finished"}`}>
           {result.solved && <div className="celebrate-scene" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>}
           <div className="success-orb">{result.solved ? <Check size={36} strokeWidth={3} /> : <span>!</span>}</div>
@@ -98,7 +100,7 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
           <div className="answer-reveal">{result.answer}</div>
           {result.solved && result.message && <blockquote>“{result.message}”</blockquote>}
           {result.solved && result.creator && <p className="from-name">— {result.creator}</p>}
-          {result.leaders && <div className="leaderboard"><h3>가장 적게 시도한 사람은?</h3>{result.leaders.length ? <ol>{result.leaders.map(player => <li key={player.rank} className={player.you ? "is-you" : ""}><b>{player.rank}등</b><span>{player.profileImage && <img className="solver-avatar" src={player.profileImage} alt="" referrerPolicy="no-referrer" />}{player.nickname}{player.you ? " · 나" : ""}</span><strong>시도: {player.attempts}번</strong></li>)}</ol> : <p>아직 정답자가 없어요. 첫 번째가 되어보세요!</p>}<small>시도 횟수가 같으면 먼저 맞힌 순서예요. 이름은 중복될 수 있어요.</small></div>}
+          {result.leaders && <div className="leaderboard"><h3>가장 적게 시도한 사람은?</h3>{result.leaders.length ? <ol>{result.leaders.map(player => <li key={player.rank} className={player.you ? "is-you" : ""}><b>{player.rank}등</b><span>{player.profileImage && <img className="solver-avatar" src={player.profileImage} alt="" referrerPolicy="no-referrer" />}{player.nickname}{player.you && <em className="leaderboard-you">나</em>}</span><strong>시도: {player.attempts}번</strong></li>)}</ol> : <p>아직 정답자가 없어요. 첫 번째가 되어보세요!</p>}<small>시도 횟수가 같으면 먼저 맞힌 순서예요. 이름은 중복될 수 있어요.</small></div>}
           <div className="form-divider" />
           <Link href="/create" className="primary-button">이번엔 내가 문제 만들기 <ArrowRight size={18} /></Link>
           <button className="quiet-button" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "링크 복사됨" : "이 문제 공유하기"}</button>

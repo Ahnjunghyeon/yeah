@@ -11,11 +11,17 @@ Supabase Dashboard → Authentication → Sign In / Providers:
   - Issuer URL: `https://kauth.kakao.com`
   - Client ID: 카카오 REST API 키
   - Client Secret: 카카오 Client Secret 코드
-  - Scopes: `profile_nickname` (Supabase가 OIDC 필수 scope `openid`를 자동 추가합니다.)
+  - Scopes: `profile_nickname profile_image` (Supabase가 OIDC 필수 scope `openid`를 자동 추가합니다.)
   - Email optional: 켬
-- 카카오 프로필 사진을 표시하려면 Kakao Developers에서 `profile_image`를 선택 동의로 설정하고 Supabase `custom:kakao`의 Scopes에도 `profile_image`를 추가하세요. 사진에 동의하지 않은 사용자는 이니셜로 표시합니다. 이메일을 사용하지 않는 앱이면 `account_email`은 요청하지 않습니다. 친구 목록도 사용하지 않습니다. 닉네임 목적: `로그인 후 계정 화면에 사용자 닉네임을 표시하기 위해 사용합니다.`
+- 카카오 이름과 프로필 사진은 OAuth 완료 후 서버가 provider token으로 Kakao 사용자 정보 API를 조회해 `user_metadata`와 `user_profiles`에 저장합니다. 카카오 개발자 설정에서 프로필 닉네임·사진 제공을 켜고 Supabase `custom:kakao` Scopes에도 `profile_nickname profile_image`를 등록해야 합니다. 사진에 동의하지 않은 사용자는 이니셜로 표시합니다. 이메일을 사용하지 않는 앱이면 `account_email`은 요청하지 않습니다. 친구 목록도 사용하지 않습니다. 닉네임 목적: `로그인 후 계정 화면에 사용자 닉네임을 표시하기 위해 사용합니다.`
 - Custom OIDC 제공자 생성 화면에 표시되는 Callback URL을 복사해 Kakao Developers의 해당 REST API 키 Redirect URI에 등록합니다. 기존 Kakao 제공자 callback과 같은 값인지 화면에서 확인하세요.
-- **Custom Providers → `custom:naver`**: 네이버 제공자를 활성화합니다. 코드의 제공자 식별자가 정확히 `custom:naver`이므로 대시보드 식별자도 같아야 합니다. 네이버 이름·사진을 표시하려면 네이버 개발자센터의 해당 프로필 항목 제공 설정과 사용자 동의 여부를 확인하세요. 앱은 Supabase 사용자 기본 메타데이터뿐 아니라 현재 로그인한 제공자의 `identity_data`와 네이버 응답의 `response.nickname`, `response.name`, `response.profile_image`도 읽습니다. 제공자가 반환하지 않은 정보는 표시할 수 없습니다.
+- **Custom Providers → `custom:naver`**: 네이버 제공자를 활성화합니다. 코드의 제공자 식별자가 정확히 `custom:naver`이므로 대시보드 식별자도 같아야 합니다. Scopes는 `openid profile`입니다. 네이버의 이름·별명·사진 제공 설정을 켜야 합니다. OAuth 완료 후 앱 서버가 provider token으로 네이버 회원 프로필 API를 조회해 `name`, `nickname`, `avatar_url`과 앱 `user_profiles`에 저장합니다.
+
+#### 네이버 로그인 프로필이 표시되지 않을 때
+
+1. 네이버 개발자센터의 **내 애플리케이션 → API 설정**에서 네이버 로그인 프로필의 **별명** 또는 **이름** 제공 항목을 확인합니다. 선택 항목이면 해당 사용자가 동의했는지도 확인하세요.
+2. 새 앱 버전을 배포한 뒤 로그아웃하고 네이버로 다시 로그인합니다. OAuth 콜백이 provider token으로 `https://openapi.naver.com/v1/nid/me`를 호출해 중첩된 `response.name`, `response.nickname`, `response.profile_image`를 정규화합니다.
+3. Supabase **Authentication → Users**의 사용자 메타데이터에서 `name`, `nickname`, `full_name`, `avatar_url`이 채워졌는지 확인합니다. 토큰이나 전체 사용자 JSON은 공유하지 마세요.
 - 네이버의 Callback URL도 네이버 개발자센터에 등록합니다. Kakao와 Naver 각각 Supabase 화면에 표시된 값을 사용하세요.
 
 ## 2. Supabase URL Configuration
