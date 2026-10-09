@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Bell, Bookmark, ListChecks, UserRound, UsersRound } from "lucide-react";
+import { ArrowRight, Bell, Bookmark, ListChecks, Settings2, UserRound, UsersRound } from "lucide-react";
 import { currentUser, displayName } from "@/lib/current-user";
 import { db } from "@/lib/game";
 
@@ -29,8 +29,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className="account-links">
           <Link href="/records" className="clay-surface account-link"><ListChecks size={20} /><span><strong>내 기록</strong><small>내가 낸 문제와 맞힌 문제를 따로 볼 수 있어요.</small></span><ArrowRight size={18} /></Link>
           <Link href="/keeps" className="clay-surface account-link"><Bookmark size={20} /><span><strong>킵 보관함</strong><small>다시 보고 싶은 문제를 최대 5개 보관해요.</small></span><ArrowRight size={18} /></Link>
-          <Link href="/friends" className="clay-surface account-link"><UsersRound size={20} /><span><strong>내 친구</strong><small>코드로 친구를 추가하고 문제를 보내 보세요.</small></span><ArrowRight size={18} /></Link>
+          <Link href="/friends" className="clay-surface account-link"><UsersRound size={20} /><span><strong>내 친구</strong><small>이름과 친구 ID로 연결해 문제를 보내 보세요.</small></span><ArrowRight size={18} /></Link>
           <Link href="/notifications" className="clay-surface account-link"><Bell size={20} /><span><strong>알림</strong><small>친구가 보낸 문제와 정답 소식을 확인해요.</small></span><ArrowRight size={18} /></Link>
+          <Link href="/settings" className="clay-surface account-link"><Settings2 size={20} /><span><strong>설정</strong><small>알림 숫자와 화면 움직임을 조절해요.</small></span><ArrowRight size={18} /></Link>
         </div>
       </section>
     </main>

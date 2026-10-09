@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCheck } from "lucide-react";
+import { CheckCheck, Trash2 } from "lucide-react";
 import { FriendFace } from "@/components/friends-panel";
 import { readApiResponse } from "@/lib/read-api-response";
 
@@ -14,6 +14,9 @@ const destination = (item: Item) => item.kind === "question_invite" && item.ques
 export function NotificationsPanel() {
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [error, setError] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const gesture = useRef({ x: 0, y: 0, blockedId: "" });
   const load = useCallback(async () => {
     const response = await fetch("/api/notifications", { cache: "no-store" });
     const value = await readApiResponse<Inbox>(response);
@@ -29,11 +32,29 @@ export function NotificationsPanel() {
     try { const response = await fetch("/api/notifications", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(id ? { id } : { all: true }), keepalive: true });
       await readApiResponse<{ read: boolean }>(response);
       setInbox(value => value ? { unread: id ? Math.max(0, value.unread - (value.items.find(item => item.id === id)?.read ? 0 : 1)) : 0, items: value.items.map(item => !id || item.id === id ? { ...item, read: true } : item) } : value);
+      window.dispatchEvent(new Event("yoiyoi:notifications"));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "알림을 확인하지 못했어요."); }
   }
+  async function remove(id?: string) {
+    if (!id && !window.confirm("알림을 모두 삭제할까요? 삭제한 알림은 복구할 수 없어요.")) return;
+    setDeleting(true); setError("");
+    try {
+      const response = await fetch("/api/notifications", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify(id ? { id } : { all: true }) });
+      await readApiResponse<{ deleted: number }>(response);
+      setInbox(value => value ? { unread: id ? Math.max(0, value.unread - (value.items.find(item => item.id === id)?.read ? 0 : 1)) : 0,
+        items: id ? value.items.filter(item => item.id !== id) : [] } : value);
+      setOpenId(null);
+      window.dispatchEvent(new Event("yoiyoi:notifications"));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "알림을 삭제하지 못했어요."); }
+    finally { setDeleting(false); }
+  }
   return <section className="clay-surface collection-panel notification-panel"><div className="collection-title"><h2>알림</h2><span>{inbox?.unread ?? 0}개 안 읽음</span></div>
-    {!!inbox?.unread && <button type="button" className="notification-read-all" onClick={() => void markRead()}><CheckCheck size={16} /> 모두 읽음</button>}
-    {inbox?.items.length ? <ul className="notification-list">{inbox.items.map(item => <li key={item.id} className={item.read ? "" : "unread"}><Link href={destination(item)} onClick={() => void markRead(item.id)}><FriendFace friend={{ id: item.id, name: item.name, image: item.image }} /><span><strong>{description(item)}</strong><small>{new Date(item.createdAt).toLocaleString("ko-KR")}</small></span></Link></li>)}</ul> : <p className="collection-empty">{error ? "소식을 불러오지 못했어요." : inbox ? "아직 새로운 소식이 없어요." : "소식을 불러오는 중이에요."}</p>}
+    {!!inbox?.items.length && <div className="notification-toolbar">{!!inbox.unread && <button type="button" className="notification-read-all" onClick={() => void markRead()}><CheckCheck size={16} /> 모두 읽음</button>}<button type="button" className="notification-delete-all" disabled={deleting} onClick={() => void remove()}><Trash2 size={16} /> 전체 삭제</button></div>}
+    {inbox?.items.length ? <ul className="notification-list">{inbox.items.map(item => <li key={item.id} className={`${item.read ? "" : "unread"} ${openId === item.id ? "is-open" : ""}`} onTouchStart={event => { gesture.current.x = event.touches[0].clientX; gesture.current.y = event.touches[0].clientY; gesture.current.blockedId = ""; }} onTouchEnd={event => {
+      const dx = event.changedTouches[0].clientX - gesture.current.x;
+      const dy = event.changedTouches[0].clientY - gesture.current.y;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) { setOpenId(dx < 0 ? item.id : null); gesture.current.blockedId = item.id; }
+    }}><button className="notification-delete-item" type="button" aria-label={`${item.name}님의 알림 삭제`} disabled={deleting} onClick={() => void remove(item.id)}><Trash2 size={18} /><span>삭제</span></button><Link href={destination(item)} className="notification-entry" onClick={event => { if (gesture.current.blockedId === item.id || openId === item.id) { event.preventDefault(); gesture.current.blockedId = ""; setOpenId(null); return; } void markRead(item.id); }}><FriendFace friend={{ id: item.id, name: item.name, image: item.image }} /><span><strong>{description(item)}</strong><small>{new Date(item.createdAt).toLocaleString("ko-KR")}</small></span></Link></li>)}</ul> : <p className="collection-empty">{error ? "소식을 불러오지 못했어요." : inbox ? "아직 새로운 소식이 없어요." : "소식을 불러오는 중이에요."}</p>}
     {error && <p className="social-message" role="alert">{error}</p>}
   </section>;
 }

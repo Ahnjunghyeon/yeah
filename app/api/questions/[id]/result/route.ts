@@ -1,5 +1,5 @@
 import { db, jsonError } from "@/lib/game";
-import { earnedHints, leaderboard } from "@/lib/hints";
+import { earnedHints, safeLeaderboard } from "@/lib/hints";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
@@ -23,7 +23,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     remaining: Math.max(0, 5 - row.attempts),
     exhausted: row.solved_at === null && row.attempts >= 5,
     ...earnedHints(row.answer, row.attempts),
-    ...(completed ? { leaders: await leaderboard(id, sessionId) } : {}),
+    ...(completed ? { leaders: await safeLeaderboard(id, sessionId) } : {}),
     ...(row.solved_at !== null ? { answer: row.answer, message: row.message, creator: row.anonymous ? "" : row.creator } : row.attempts >= 5 ? { answer: row.answer } : {}),
   });
 }

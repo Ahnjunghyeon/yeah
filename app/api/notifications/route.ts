@@ -44,3 +44,18 @@ export async function PATCH(request: Request) {
   return Response.json({ read: true });
   } catch (error) { return socialApiError("notifications PATCH", error); }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await currentUser();
+    if (!user) return jsonError("로그인이 필요해요.", 401);
+    const body = await request.json().catch(() => null) as { id?: unknown; all?: unknown } | null;
+    if (body?.all === true) {
+      const rows = await db()`DELETE FROM app_notifications WHERE recipient_id=${user.id} RETURNING id`;
+      return Response.json({ deleted: rows.length });
+    }
+    if (typeof body?.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return jsonError("삭제할 알림을 확인해 주세요.");
+    const rows = await db()`DELETE FROM app_notifications WHERE id=${body.id} AND recipient_id=${user.id} RETURNING id`;
+    return rows.length ? Response.json({ deleted: 1 }) : jsonError("알림을 찾을 수 없어요.", 404);
+  } catch (error) { return socialApiError("notifications DELETE", error); }
+}

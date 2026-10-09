@@ -6,6 +6,7 @@ import { ArrowRight, Check, Copy, Lightbulb } from "lucide-react";
 import { StrokeArt } from "@/components/drawing-board";
 import { KeepButton } from "@/components/keep-button";
 import type { Stroke } from "@/lib/game";
+import { readApiResponse } from "@/lib/read-api-response";
 
 type Question = { id: string; type: "word" | "drawing"; topic: string; hint: string; drawing: Stroke[] | null; drawingAspect: number; creator: string; myNickname: string | null };
 type Leader = { rank: number; nickname: string; attempts: number; you: boolean; profileImage: string | null };
@@ -46,16 +47,13 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
     event.preventDefault();
     if (!guess.trim() || !nickname.trim() || pending || !sessionId || result.solved || result.exhausted) return;
     setPending(true); setError(""); setFeedback("");
+    const previousAttempts = result.attempts;
     try {
       const response = await fetch(`/api/questions/${id}/guess`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ guess, sessionId, nickname: nickname.trim() }),
       });
-      const data = await response.json() as Result & { correct: boolean; error?: string };
-      if (!response.ok) {
-        if (data.exhausted) { setResult({ ...data, solved: false }); return; }
-        throw new Error(data.error || "답을 확인할 수 없어요.");
-      }
+      const data = await readApiResponse<Result & { correct: boolean }>(response);
       localStorage.setItem("yoiyoi:nickname", data.nickname || nickname.trim());
       if (data.nickname) setNickname(data.nickname);
       setResult({ ...data, solved: data.correct });
@@ -63,7 +61,22 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
         setFeedback(`아뇨아뇨아뇨아뇨. ${data.remaining}번 더 해볼 수 있어요.`);
         setGuess("");
       }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "잠시 후 다시 시도해 주세요."); }
+    } catch (cause) {
+      // A response can fail after the server has saved the guess. Reconcile before offering another attempt.
+      try {
+        const response = await fetch(`/api/questions/${id}/result?session=${encodeURIComponent(sessionId)}`, { cache: "no-store" });
+        const latest = await readApiResponse<Result>(response);
+        if (latest.attempts > previousAttempts || latest.solved || latest.exhausted) {
+          setResult(latest);
+          if (!latest.solved && !latest.exhausted) {
+            setFeedback(`아뇨아뇨아뇨아뇨. ${latest.remaining}번 더 해볼 수 있어요.`);
+            setGuess("");
+          }
+          return;
+        }
+      } catch { /* Keep the original server error below. */ }
+      setError(cause instanceof Error && cause.name === "Error" ? cause.message : "연결을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.");
+    }
     finally { setPending(false); }
   }
 

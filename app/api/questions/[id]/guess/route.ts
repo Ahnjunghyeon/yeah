@@ -1,5 +1,5 @@
 import { db, jsonError, normalizeAnswer } from "@/lib/game";
-import { earnedHints, leaderboard } from "@/lib/hints";
+import { earnedHints, safeLeaderboard } from "@/lib/hints";
 import { accountNickname, currentUser, profileImage } from "@/lib/current-user";
 
 export const runtime = "nodejs";
@@ -35,9 +35,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const playerImage = user ? profileImage(user) : null;
   const now = Date.now();
   const normalized = normalizeAnswer(value);
-  const outcome = await database.begin(async (tx) => {
-    await tx`INSERT INTO sessions (id,question_id,nickname,profile_image,created_at,user_id)
-      SELECT ${sessionId},id,${playerName},${playerImage},${now},${user?.id ?? null} FROM questions WHERE id=${id}
+  let outcome: AttemptOutcome;
+  try {
+    outcome = await database.begin(async (tx) => {
+    await tx`INSERT INTO sessions (id,question_id,nickname,created_at,user_id)
+      SELECT ${sessionId},id,${playerName},${now},${user?.id ?? null} FROM questions WHERE id=${id}
       ON CONFLICT (id) DO NOTHING`;
     const [session] = await tx`SELECT s.id,s.solved_at,s.nickname,s.user_id,q.answer,q.answer_normalized,q.message,q.creator,q.anonymous
       FROM sessions s JOIN questions q ON q.id=s.question_id
@@ -45,7 +47,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (!session) return { kind: "missing" } satisfies AttemptOutcome;
     if (session.solved_at !== null) return { kind: "already-solved" } satisfies AttemptOutcome;
     if (user && (session.user_id === null || session.user_id === user.id)) {
-      await tx`UPDATE sessions SET nickname=${playerName},profile_image=${playerImage},user_id=${user.id} WHERE id=${sessionId} AND question_id=${id}`;
+      await tx`UPDATE sessions SET nickname=${playerName},user_id=${user.id} WHERE id=${sessionId} AND question_id=${id}`;
     } else if (!session.nickname) {
       await tx`UPDATE sessions SET nickname=${playerName} WHERE id=${sessionId} AND question_id=${id}`;
     }
@@ -60,14 +62,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (correct) {
       await tx`UPDATE sessions SET solved_at=${now} WHERE id=${sessionId} AND question_id=${id} AND solved_at IS NULL`;
     }
-    if (user && (correct || attempts + 1 >= MAX_ATTEMPTS)) {
-      const invitations = await tx`UPDATE question_invitations SET completed_at=${now}
-        WHERE question_id=${id} AND recipient_id=${user.id} AND completed_at IS NULL RETURNING sender_id`;
-      for (const invite of invitations) {
-        await tx`INSERT INTO app_notifications (id,recipient_id,actor_id,question_id,kind,created_at)
-          VALUES (${crypto.randomUUID()},${invite.sender_id},${user.id},${id},${correct ? "question_solved" : "question_finished"},${now})`;
-      }
-    }
     return {
       kind: "accepted",
       answer: session.answer,
@@ -78,14 +72,38 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       creator: session.creator,
       anonymous: session.anonymous,
     } satisfies AttemptOutcome;
-  });
+    });
+  } catch (cause) {
+    console.error("Guess transaction failed", cause);
+    const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+    return jsonError(code === "42703" || code === "42P01"
+      ? "게임 데이터베이스 구조를 확인해 주세요. 필요한 SQL 마이그레이션이 적용되지 않았을 수 있어요."
+      : "정답을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", 503);
+  }
+
+  if (outcome.kind === "accepted" && user) {
+    // Profile enrichment and invitations are optional. Their failures must never undo an attempt.
+    try {
+      await database`UPDATE sessions SET profile_image=${playerImage} WHERE id=${sessionId} AND question_id=${id}`;
+    } catch (cause) { console.error("Solver profile image update failed", cause); }
+    if (outcome.correct || outcome.attempts === MAX_ATTEMPTS) {
+      try {
+        const invitations = await database`UPDATE question_invitations SET completed_at=${now}
+          WHERE question_id=${id} AND recipient_id=${user.id} AND completed_at IS NULL RETURNING sender_id`;
+        for (const invite of invitations) {
+          await database`INSERT INTO app_notifications (id,recipient_id,actor_id,question_id,kind,created_at)
+            VALUES (${crypto.randomUUID()},${invite.sender_id},${user.id},${id},${outcome.correct ? "question_solved" : "question_finished"},${now})`;
+        }
+      } catch (cause) { console.error("Question completion notification failed", cause); }
+    }
+  }
 
   if (outcome.kind === "missing") return jsonError("문제를 찾을 수 없어요.", 404);
   if (outcome.kind === "already-solved") return jsonError("이미 정답을 맞혔어요.", 409);
-  if (outcome.kind === "exhausted") return Response.json({ error: "도전 기회를 모두 사용했어요.", attempts: outcome.attempts, remaining: 0, exhausted: true, answer: outcome.answer, leaders: await leaderboard(id, sessionId) }, { status: 409 });
+  if (outcome.kind === "exhausted") return Response.json({ error: "도전 기회를 모두 사용했어요.", attempts: outcome.attempts, remaining: 0, exhausted: true, answer: outcome.answer, leaders: await safeLeaderboard(id, sessionId) }, { status: 409 });
 
   const attempts = outcome.attempts!;
   const correct = outcome.correct!;
   const exhausted = !correct && attempts >= MAX_ATTEMPTS;
-  return Response.json({ correct, attempts, nickname: outcome.nickname, remaining: Math.max(0, MAX_ATTEMPTS - attempts), exhausted, ...earnedHints(outcome.answer!, attempts), ...((correct || exhausted) ? { answer: outcome.answer, leaders: await leaderboard(id, sessionId) } : {}), ...(correct ? { message: outcome.message, creator: outcome.anonymous ? "" : outcome.creator } : {}) });
+  return Response.json({ correct, attempts, nickname: outcome.nickname, remaining: Math.max(0, MAX_ATTEMPTS - attempts), exhausted, ...earnedHints(outcome.answer!, attempts), ...((correct || exhausted) ? { answer: outcome.answer, leaders: await safeLeaderboard(id, sessionId) } : {}), ...(correct ? { message: outcome.message, creator: outcome.anonymous ? "" : outcome.creator } : {}) });
 }

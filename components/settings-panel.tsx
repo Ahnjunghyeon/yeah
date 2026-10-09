@@ -1,0 +1,32 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Bell, BookOpen, LogOut, Move, ShieldCheck } from "lucide-react";
+import { defaults, readPreferences, savePreferences, type Preferences } from "@/lib/user-preferences";
+
+export function SettingsPanel({ name, image, email }: { name: string; image: string | null; email: string | null }) {
+  const [preferences, setPreferences] = useState<Preferences>(defaults);
+  useEffect(() => { const timer = window.setTimeout(() => setPreferences(readPreferences()), 0); return () => window.clearTimeout(timer); }, []);
+  function update(field: keyof Preferences, checked: boolean) {
+    const next = { ...preferences, [field]: checked };
+    setPreferences(next);
+    savePreferences(next);
+  }
+  return <div className="settings-panels">
+    <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>내 계정</h2></div>
+      <div className="settings-profile"><span className="friend-face">{image ? <img src={image} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1)}</span><div><strong>{name}</strong>{email && <small>{email}</small>}</div></div>
+      <p className="settings-help">프로필 이름과 사진은 연결한 카카오·네이버 계정에서 가져와요.</p>
+    </section>
+    <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>화면과 알림</h2></div>
+      <label className="settings-toggle"><Bell size={19} /><span><strong>알림 숫자 표시</strong><small>프로필 메뉴에서 읽지 않은 알림 숫자를 보여줘요. 알림 기록은 계속 남아요.</small></span><input type="checkbox" checked={preferences.badge} onChange={event => update("badge", event.target.checked)} /></label>
+      <label className="settings-toggle"><Move size={19} /><span><strong>모션 줄이기</strong><small>화면 전환과 버튼의 움직임을 줄여요.</small></span><input type="checkbox" checked={preferences.reduceMotion} onChange={event => update("reduceMotion", event.target.checked)} /></label>
+      <p className="settings-help">이 설정은 지금 사용 중인 브라우저에 저장돼요.</p>
+    </section>
+    <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>도움과 계정</h2></div>
+      <Link className="settings-link" href="/notifications"><BookOpen size={18} /> 알림함 보기</Link>
+      <Link className="settings-link" href="/privacy"><ShieldCheck size={18} /> 개인정보처리방침</Link>
+      <form action="/auth/sign-out" method="post"><button className="settings-link settings-logout" type="submit"><LogOut size={18} /> 로그아웃</button></form>
+    </section>
+  </div>;
+}

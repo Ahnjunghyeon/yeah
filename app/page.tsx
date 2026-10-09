@@ -26,7 +26,7 @@ export default function Home() {
       </section>
 
       <section className="landing-games" aria-labelledby="games-heading">
-        <div className="landing-section-head"><div><span>CHOOSE YOUR GAME</span><h2 id="games-heading">어떻게 놀아볼까요?</h2></div><p>로그인 없이 바로 만들 수 있어요.</p></div>
+        <div className="landing-section-head"><div><h2 id="games-heading">어떻게 놀아볼까요?</h2></div><p>로그인 없이 바로 만들 수 있어요.</p></div>
         <div className="landing-game-grid">
           <Link href="/create?type=word" className="clay-surface landing-game-card">
             <span className="landing-game-icon word-icon"><Type size={23} aria-hidden="true" /></span>
