@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { legalOperator } from "@/lib/legal-config";
+import { SubpageHeader } from "@/components/subpage-header";
 
 export const metadata = { title: "이용약관 | 예?" };
 
 export default function TermsPage() {
   return <div className="app-shell landing-shell">
-    <header className="topbar landing-topbar"><Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link></header>
+    <SubpageHeader backHref="/" backLabel="홈" />
     <main className="legal-main screen-content">
-      <Link className="account-back" href="/"><ArrowLeft size={17} aria-hidden="true" /> 홈으로</Link>
       <h1>이용약관</h1>
       <p className="legal-lead">친구와 안전하고 즐겁게 문제를 주고받기 위한 기본 안내입니다.</p>
       <aside className="legal-notice">이 문서는 운영 형태와 연락처가 확정되기 전의 초안입니다. 정식 공개 전에 실제 운영 정책 및 법률 검토를 반영해야 합니다.</aside>

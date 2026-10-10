@@ -9,7 +9,7 @@ import { DeleteQuestionButton } from "@/components/delete-question-button";
 import type { Stroke } from "@/lib/game";
 import { readApiResponse } from "@/lib/read-api-response";
 
-type Question = { id: string; type: "word" | "drawing"; topic: string; hint: string; drawing: Stroke[] | null; drawingAspect: number; creator: string; myNickname: string | null; canDelete: boolean };
+type Question = { id: string; type: "word" | "drawing"; topic: string; hint: string; drawing: Stroke[] | null; drawingAspect: number; creator: string; myName: string | null; canDelete: boolean };
 type Leader = { rank: number; nickname: string; attempts: number; you: boolean; profileImage: string | null };
 type Result = { solved: boolean; exhausted: boolean; attempts: number; remaining: number; answer?: string; message?: string; creator?: string; nickname?: string; hint2?: string; hint3?: string; leaders?: Leader[] };
 const initialResult: Result = { solved: false, exhausted: false, attempts: 0, remaining: 5 };
@@ -44,7 +44,7 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
       if (controller.signal.aborted) return;
       if (!q.ok) throw new Error(q.data.error || "문제를 찾을 수 없어요.");
       setSessionId(sid); setQuestion(q.data); setResult(res);
-      setNickname(q.data.myNickname || res.nickname || initialNickname);
+      setNickname(q.data.myName || res.nickname || initialNickname);
     }).catch(e => { if (!controller.signal.aborted) setError(e.message || "문제를 불러오지 못했어요."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -133,7 +133,7 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
             {result.hint2 ? <div className="hint-reveal hint-second"><Lightbulb size={17} /><span><b>두 번째 힌트 · 글자 수</b>{result.hint2}</span></div> : <div className="hint-locked">두 번째 · 한 번 틀리면 글자 수 공개</div>}
             {result.hint3 ? <div className="hint-reveal hint-third"><Lightbulb size={17} /><span><b>세 번째 힌트 · 앞 30% 초성</b>{result.hint3}</span></div> : <div className="hint-locked">세 번째 · 두 번 틀리면 앞 30% 초성 공개</div>}
           </div>
-          <form onSubmit={submit} className="guess-form"><label htmlFor="nickname" className="field-label">내 이름</label><input id="nickname" className="clay-input nickname-input" value={nickname} onChange={e => setNickname(e.target.value)} maxLength={16} placeholder="이름을 입력해 주세요" autoComplete="nickname" disabled={!!question.myNickname || result.attempts > 0 && !!result.nickname} required /><p className="field-help">정답을 맞히면 이름과 순위가 공개돼요.</p><label htmlFor="guess" className="field-label guess-label">내 답</label><div className="guess-row"><input id="guess" className="clay-input" value={guess} onChange={e => setGuess(e.target.value)} maxLength={40} placeholder="정답을 입력해 주세요" autoComplete="off" required /><button className="primary-button" disabled={pending} type="submit">{pending ? "확인 중" : "정답 제출"}<ArrowRight size={18} /></button></div></form>
+          <form onSubmit={submit} className="guess-form"><label htmlFor="nickname" className="field-label">내 이름</label><input id="nickname" className="clay-input nickname-input" value={nickname} onChange={e => setNickname(e.target.value)} maxLength={16} placeholder="이름을 입력해 주세요" autoComplete="nickname" disabled={!!question.myName || result.attempts > 0 && !!result.nickname} required /><p className="field-help">정답을 맞히면 이름과 순위가 공개돼요.</p><label htmlFor="guess" className="field-label guess-label">내 답</label><div className="guess-row"><input id="guess" className="clay-input" value={guess} onChange={e => setGuess(e.target.value)} maxLength={40} placeholder="정답을 입력해 주세요" autoComplete="off" required /><button className="primary-button" disabled={pending} type="submit">{pending ? "확인 중" : "정답 제출"}<ArrowRight size={18} /></button></div></form>
           {feedback && <p role="status" className="feedback" key={result.attempts}>{feedback}</p>}
           {error && <p role="alert" className="error-message">{error}</p>}
         </section><div className="footnote">기회는 다섯 번 · 정답을 맞히거나 기회를 다 쓰면 공개돼요</div>

@@ -68,6 +68,11 @@ export function accountNickname(user: User) {
     ?? displayName(user)).slice(0, 16);
 }
 
+export function solverDisplayName(user: User) {
+  // The name shown while solving and saved with a guess must match My Page.
+  return displayName(user).slice(0, 16);
+}
+
 export function profileImage(user: User) {
   const value = firstText(user, ["avatar_url", "picture", "profile_image", "profile_image_url", "thumbnail_image_url"]);
   if (!value) return null;

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Bookmark } from "lucide-react";
+import { Bookmark } from "lucide-react";
 import { KeepButton } from "@/components/keep-button";
+import { SubpageHeader } from "@/components/subpage-header";
 import { currentUser } from "@/lib/current-user";
 import { db } from "@/lib/game";
 
@@ -15,9 +16,8 @@ export default async function KeepsPage() {
   const saved = await db()`SELECT q.id,q.type,q.topic,q.creator,k.created_at::text FROM saved_questions k
     JOIN questions q ON q.id=k.question_id WHERE k.user_id=${user.id} ORDER BY k.created_at DESC LIMIT 5`;
   return <div className="app-shell landing-shell">
-    <header className="topbar landing-topbar"><Link href="/" className="brand"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link></header>
+    <SubpageHeader backHref="/account" backLabel="마이페이지" />
     <main className="account-content screen-content">
-      <Link href="/account" className="account-back"><ArrowLeft size={17} aria-hidden="true" /> 마이페이지로</Link>
       <h1>다시 보고 싶은 문제,<br /><span className="title-accent">여기에 킵.</span></h1>
       <p className="account-intro">문제 화면의 ‘이 문제 킵하기’로 보관해요. {saved.length}/5개 사용 중이에요.</p>
       <section className="clay-surface collection-panel"><div className="collection-title"><Bookmark size={20} /><h2>킵 보관함</h2><span>{saved.length}/5</span></div>

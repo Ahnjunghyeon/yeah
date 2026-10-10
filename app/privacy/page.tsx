@@ -1,14 +1,12 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { legalOperator } from "@/lib/legal-config";
+import { SubpageHeader } from "@/components/subpage-header";
 
 export const metadata = { title: "개인정보처리방침 | 예?" };
 
 export default function PrivacyPage() {
   return <div className="app-shell landing-shell">
-    <header className="topbar landing-topbar"><Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link></header>
+    <SubpageHeader backHref="/" backLabel="홈" />
     <main className="legal-main screen-content">
-      <Link className="account-back" href="/"><ArrowLeft size={17} aria-hidden="true" /> 홈으로</Link>
       <h1>개인정보처리방침</h1>
       <p className="legal-lead">예? 서비스에서 어떤 정보가 사용되는지 안내합니다.</p>
       <aside className="legal-notice">이 문서는 현재 소스를 바탕으로 작성한 운영 초안입니다. 실제 보관기간, 운영자 연락처, 외부 서비스의 처리·이전 조건을 확정한 뒤 정식 처리방침으로 게시해야 합니다.</aside>

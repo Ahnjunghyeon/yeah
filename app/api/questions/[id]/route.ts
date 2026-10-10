@@ -1,5 +1,5 @@
 import { db, jsonError } from "@/lib/game";
-import { accountNickname, currentUser } from "@/lib/current-user";
+import { currentUser, solverDisplayName } from "@/lib/current-user";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   ]);
   const row = rows[0] as Row | undefined;
   if (!row) return jsonError("문제를 찾을 수 없어요.", 404);
-  return Response.json({ id: row.id, type: row.type, topic: row.topic, hint: row.hint, drawing: row.drawing ? JSON.parse(row.drawing) : null, drawingAspect: row.drawing_aspect, creator: row.anonymous ? "" : row.creator, createdAt: Number(row.created_at), myNickname: user ? accountNickname(user) : null, canDelete: !!user && row.user_id === user.id });
+  return Response.json({ id: row.id, type: row.type, topic: row.topic, hint: row.hint, drawing: row.drawing ? JSON.parse(row.drawing) : null, drawingAspect: row.drawing_aspect, creator: row.anonymous ? "" : row.creator, createdAt: Number(row.created_at), myName: user ? solverDisplayName(user) : null, canDelete: !!user && row.user_id === user.id });
 }
 
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
