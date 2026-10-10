@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Bookmark, Pencil, Type } from "lucide-react";
+import { LandingMiniQuiz } from "@/components/landing-mini-quiz";
 
 export default function Home() {
   return <div className="app-shell landing-shell home-shell" data-ui-style="clay-pistachio">
@@ -17,11 +18,8 @@ export default function Home() {
           </div>
           <p className="landing-save-note"><Bookmark size={15} aria-hidden="true" /> 로그인하면 내가 낸 문제와 맞힌 기록을 보고, 마음에 드는 문제를 킵할 수 있어요.</p>
         </div>
-        <div className="landing-visual" aria-hidden="true">
-          <span className="landing-visual-splash landing-visual-splash-a" />
-          <span className="landing-visual-splash landing-visual-splash-b" />
-          <span className="landing-visual-card landing-visual-card-back">?</span>
-          <span className="landing-visual-card landing-visual-card-front"><span>예?</span><i>!</i></span>
+        <div className="landing-visual mini-quiz-wrap">
+          <LandingMiniQuiz />
         </div>
       </section>
 

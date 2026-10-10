@@ -20,7 +20,7 @@ export function SettingsPanel({ name, image, email }: { name: string; image: str
     </section>
     <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>화면과 알림</h2></div>
       <label className="settings-toggle"><Bell size={19} /><span><strong>알림 숫자 표시</strong><small>프로필 메뉴에서 읽지 않은 알림 숫자를 보여줘요. 알림 기록은 계속 남아요.</small></span><input type="checkbox" checked={preferences.badge} onChange={event => update("badge", event.target.checked)} /></label>
-      <label className="settings-toggle"><Move size={19} /><span><strong>모션 줄이기</strong><small>화면 전환과 버튼의 움직임을 줄여요.</small></span><input type="checkbox" checked={preferences.reduceMotion} onChange={event => update("reduceMotion", event.target.checked)} /></label>
+      <label className="settings-toggle"><Move size={19} /><span><strong>움직임 최소화</strong><small>켜면 화면이 나타나거나 버튼을 누를 때의 애니메이션이 거의 없어져요. 게임은 그대로 이용할 수 있어요.</small></span><input type="checkbox" checked={preferences.reduceMotion} onChange={event => update("reduceMotion", event.target.checked)} /></label>
       <p className="settings-help">이 설정은 지금 사용 중인 브라우저에 저장돼요.</p>
     </section>
     <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>도움과 계정</h2></div>

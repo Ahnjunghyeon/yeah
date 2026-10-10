@@ -1,0 +1,324 @@
+/* Light lavender glass palette. Geometry and behavior stay in globals.css and glass-theme.css. */
+html[data-ui-style="glass"] {
+  color-scheme: light;
+  --app-bg: #f7f5fc;
+  --app-bg-cool: #eef1fb;
+  --glass-main: rgba(255,255,255,.68);
+  --glass-card: rgba(255,255,255,.58);
+  --glass-control: rgba(255,255,255,.82);
+  --glass-border: rgba(255,255,255,.88);
+  --line-soft: rgba(70,61,100,.13);
+  --ink-secondary: #686477;
+  --ink-tertiary: #817d90;
+  --brand: #6956d8;
+  --brand-strong: #5844c2;
+  --brand-soft: #eae5ff;
+  --quiz-word: #8db7f4;
+  --quiz-drawing: #f49a91;
+  --success: #28745f;
+  --success-soft: #e3f3ec;
+  --error: #a94350;
+  --error-soft: #fbe9ec;
+  --focus: #5844c2;
+  --g-text: #302b3d;
+  --g-muted: #686477;
+  --g-accent: #5844c2;
+  --g-accent-ink: #5844c2;
+  --g-soft: #e9e3fa;
+  --g-segment-bg: #fffefd;
+  --g-segment-rest: #eae6f2;
+  --g-segment-ink: #302b3c;
+  --g-primary: linear-gradient(135deg,#7565df,#6956d8 58%,#5e4bc9);
+  --g-panel: var(--glass-main);
+  --g-surface: var(--glass-card);
+  --g-hover: rgba(255,255,255,.82);
+  --g-edge: var(--glass-border);
+  --g-line: var(--line-soft);
+  --g-track: #d4cce8;
+  --g-green: var(--success);
+  --g-blue: #365d9d;
+  --g-error: var(--error);
+  --g-shadow: 0 14px 34px rgba(65,53,104,.1),0 3px 9px rgba(65,53,104,.06),inset 0 1px rgba(255,255,255,.92),inset 0 -1px rgba(105,86,216,.05);
+  --ink: var(--g-text);
+  --muted: var(--g-muted);
+  --purple: var(--g-accent);
+  --purple-dark: var(--g-accent-ink);
+  --bg: var(--app-bg);
+  --c-ink: var(--g-text);
+  --c-muted: var(--g-muted);
+  --c-raspberry: var(--g-accent);
+  background: var(--app-bg);
+}
+html[data-ui-style="glass"] body { color: var(--g-text); }
+html[data-ui-style="glass"] body::before {
+  background: radial-gradient(ellipse at 82% 12%,rgba(183,171,245,.22),transparent 34%),radial-gradient(ellipse at 12% 72%,rgba(167,204,242,.2),transparent 38%),linear-gradient(150deg,#fbfaff 0%,var(--app-bg) 54%,var(--app-bg-cool) 100%);
+}
+html[data-ui-style="glass"] .topbar { background: rgba(250,249,253,.82);border-color: var(--g-line);box-shadow: inset 0 -1px rgba(255,255,255,.64); }
+html[data-ui-style="glass"] :is(.brand,.site-footer-brand) { color: var(--g-text); }
+html[data-ui-style="glass"] :is(.brand-mark,.site-footer-brand-mark) { filter: drop-shadow(0 3px 5px rgba(69,47,134,.17)); }
+html[data-ui-style="glass"] :is(.clay-hero,.clay-card,.clay-surface) {
+  background: linear-gradient(145deg,rgba(255,255,255,.78),rgba(255,255,255,.56));
+  border: 1px solid var(--g-edge);
+  box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(118%);
+  backdrop-filter: blur(24px) saturate(118%);
+  color: var(--g-text);
+}
+html[data-ui-style="glass"] .form-card.drawing-mode { background: radial-gradient(ellipse at 88% 2%,rgba(218,210,255,.32),transparent 60%),var(--g-panel); }
+html[data-ui-style="glass"] .clay-surface { border-color: var(--line-soft);background: var(--glass-card);box-shadow: inset 0 1px rgba(255,255,255,.78),0 7px 19px rgba(85,71,130,.06);-webkit-backdrop-filter: blur(12px) saturate(112%);backdrop-filter: blur(12px) saturate(112%); }
+html[data-ui-style="glass"] .account-link { background: var(--g-surface);box-shadow: inset 0 1px rgba(255,255,255,.83); }
+html[data-ui-style="glass"] :is(.title-accent,.landing-hero h1 em,.login-heading h1 em,.step-label,.steps span,.answer-reveal,.stat-grid strong,.account-overview strong,.share-icon,.landing-game-arrow,.account-link>svg,.editor-width strong,.required,.collection-title,.collection-empty a,.legal-panel a,.friend-self-tag strong span,.friend-search-identity strong span,.social-message,.account-overview strong small) { color: var(--g-accent); }
+html[data-ui-style="glass"] .steps div:nth-of-type(2) span { color: #365d9d; }
+html[data-ui-style="glass"] .steps div:nth-of-type(3) span { color: #9a5483; }
+html[data-ui-style="glass"] .required { background: #efeafa;border-color: #d9d0ed; }
+html[data-ui-style="glass"] .field-label .optional { background: #e8f2f5;color: #325e6e; }
+html[data-ui-style="glass"] :is(.clay-input,.friend-search-field .clay-input) { background: rgba(255,255,255,.65);border: 1px solid #c9c0d9;color: var(--g-text);box-shadow: inset 0 1px 3px rgba(74,60,117,.07); }
+html[data-ui-style="glass"] .clay-input::placeholder { color: #716b7e; }
+html[data-ui-style="glass"] .clay-input:focus { background: rgba(255,255,255,.92);border-color: var(--g-accent);box-shadow: 0 0 0 3px rgba(93,67,184,.15); }
+html[data-ui-style="glass"] .check-row input { accent-color: var(--g-accent); }
+html[data-ui-style="glass"] :is(.primary-button,.clay-primary,.editor-done) { background: var(--g-primary);border: 1px solid rgba(91,63,181,.72);color: white;box-shadow: inset 0 1px rgba(255,255,255,.34),0 7px 16px rgba(85,60,168,.2); }
+html[data-ui-style="glass"] :is(.landing-secondary,.account-back,.copy-button,.quiet-button,.profile-trigger,.profile-sign-in,.keep-toggle,.ready-friend-button,.account-save-link,.friend-self-tag button,.friend-search-field button,.friend-list button,.notification-read-all,.tool-button,.palette-trigger,.example-toggle,.example-choices button,.hint-button,.solver-more,.site-footer-legal a) { background: rgba(255,255,255,.56);border-color: rgba(105,87,153,.18);color: var(--g-text);box-shadow: inset 0 1px rgba(255,255,255,.84),0 3px 9px rgba(85,71,130,.06); }
+/* One tile language, with a restrained distinction for word, drawing and account icons. */
+html[data-ui-style="glass"] :is(.heading-icon,.callout-icon,.login-mark,.landing-game-icon) { border: 1px solid rgba(133,109,196,.24);border-radius: 17px;background: linear-gradient(145deg,rgba(251,249,255,.94),rgba(225,216,249,.76));color: var(--g-accent);box-shadow: inset 0 1px rgba(255,255,255,.96),inset 0 -2px rgba(166,147,211,.14),0 5px 13px rgba(88,67,148,.11); }
+html[data-ui-style="glass"] :is(.heading-icon,.callout-icon,.login-mark,.landing-game-icon) svg { stroke-width: 1.9; }
+html[data-ui-style="glass"] :is(.landing-game-icon.word-icon,.form-card:not(.drawing-mode) .heading-icon,.play-card .heading-icon) { color: #5d43b8;background: linear-gradient(145deg,#fcfaff,#e7dff9);border-color: #d7c9f0; }
+html[data-ui-style="glass"] :is(.landing-game-icon.drawing-icon,.drawing-mode .heading-icon) { color: #365d9d;background: linear-gradient(145deg,#fafdff,#e0ebfa);border-color: #c9d9f0; }
+html[data-ui-style="glass"] .play-card .heading-icon.drawing-icon { color: #365d9d;background: linear-gradient(145deg,#fafdff,#e0ebfa);border-color: #c9d9f0; }
+html[data-ui-style="glass"] .login-mark { color: #5d43b8;background: linear-gradient(145deg,#fefcff,#e5def9); }
+html[data-ui-style="glass"] :is(.profile-avatar,.friend-face) { background: #eeeafb;color: var(--g-accent);border-color: rgba(93,67,184,.16);box-shadow: inset 0 1px #fff; }
+html[data-ui-style="glass"] :is(.keep-toggle,.hint-button,.ready-friend-button) { color: var(--g-accent);border-color: #cfc2e9;background: #eee9f9; }
+html[data-ui-style="glass"] .profile-dropdown { background: rgba(250,248,255,.96);border-color: var(--g-line);color: var(--g-text);box-shadow: 0 17px 42px rgba(60,46,100,.18),inset 0 1px #fff; }
+html[data-ui-style="glass"] :is(.profile-unread,.menu-unread) { background: #6b50bf;color: white; }
+html[data-ui-style="glass"] :is(.friend-self-tag,.friend-search-results,.share-box,.stat-grid>div,.account-overview>div,.settings-profile,.topic-card,.hint-guide-card,.result-card blockquote,.attempt-meter,.friend-send-list,.example-choices,.word-visual) { background: rgba(255,255,255,.5);border-color: var(--g-line);color: var(--g-text);box-shadow: inset 0 1px rgba(255,255,255,.83); }
+html[data-ui-style="glass"] .friend-panels>.collection-panel:not(.friend-search-panel) { background: var(--g-panel); }
+html[data-ui-style="glass"] :is(.friend-search-panel,.notification-panel,.settings-panel) { background: radial-gradient(ellipse at 95% 0%,rgba(226,218,249,.23),transparent 64%),var(--g-panel); }
+html[data-ui-style="glass"] :is(.friend-search-results,.friend-self-tag,.settings-profile,.friend-code) { background: rgba(255,255,255,.55);border-color: var(--g-line);box-shadow: inset 0 1px #fff,0 4px 12px rgba(85,71,130,.05); }
+html[data-ui-style="glass"] :is(.friend-search-field>svg,.friend-code strong,.collection-title>svg) { color: var(--g-accent); }
+html[data-ui-style="glass"] :is(.friend-code span,.friend-search-hint,.friend-list li>span:not(.friend-face)) { color: var(--g-muted); }
+html[data-ui-style="glass"] :is(.friend-code button,.friend-add-form button,.friend-list button,.friend-search-results button) { background: #eee9f9;border: 1px solid #d4c9ed;color: var(--g-accent-ink);border-radius: 12px;min-height: 44px;box-shadow: inset 0 1px #fff; }
+html[data-ui-style="glass"] .word-visual { background: radial-gradient(ellipse at center,#eee6fb,#faf8fd); }
+html[data-ui-style="glass"] .word-visual span { color: var(--g-accent); }
+html[data-ui-style="glass"] :is(.friend-relation,.collection-kind,.account-soon) { color: #2e7368!important;background: #e7f3ef;border-color: #c7e2db; }
+html[data-ui-style="glass"] :is(.hint-reveal,.hint-second,.hint-third,.hint-fourth) { background: #f2eefb;color: var(--g-text);border: 1px solid #dfd6f0; }
+html[data-ui-style="glass"] .hint-locked { background: #f7f5fa;color: var(--g-muted);border-color: var(--g-line); }
+html[data-ui-style="glass"] :is(.error-message,.login-card .login-error,.feedback.is-wrong,.record-delete-control>p) { color: #912a4b;background: #fff0f5;border-color: #f1bdcf; }
+html[data-ui-style="glass"] .feedback { background: #e8f4ef;color: #245d52;border-color: #bbdecf; }
+html[data-ui-style="glass"] .success-orb { background: linear-gradient(150deg,#f9f6ff,#d6f0e7);color: #286b60;border-color: #b9dbd2;box-shadow: 0 8px 22px rgba(62,94,89,.13),inset 0 1px #fff; }
+html[data-ui-style="glass"] .result-card.won { background: radial-gradient(ellipse at top right,#e5f5ee,transparent 70%),var(--g-panel); }
+html[data-ui-style="glass"] .result-card.finished { background: radial-gradient(ellipse at top right,#fce9f0,transparent 70%),var(--g-panel); }
+html[data-ui-style="glass"] .result-card.finished .success-orb { background: linear-gradient(145deg,#fff7f9,#f5dae5);color: #973e62;box-shadow: 0 8px 19px rgba(129,64,95,.12),inset 0 1px #fff; }
+html[data-ui-style="glass"] .leaderboard li.is-you { background: #eeeafa;border-color: #d7cbef;box-shadow: inset 0 1px #fff; }
+html[data-ui-style="glass"] .leaderboard li.is-you :is(b,strong) { color: var(--g-accent); }
+html[data-ui-style="glass"] .leaderboard-you { background: var(--g-accent);color: white; }
+html[data-ui-style="glass"] .collection-panel .made-row .collection-result { color: var(--g-accent);border-color: #cbbde9;background: #ede7fa; }
+html[data-ui-style="glass"] .collection-panel .record-actions .collection-play { background: #e8f4ef;border-color: #c4dfd6;color: #25685c; }
+html[data-ui-style="glass"] .collection-panel .record-actions .ready-friend-button { background: #e9f0fb;border-color: #c9d8f1;color: #365d9d; }
+html[data-ui-style="glass"] .collection-panel .record-actions .record-delete { background: #fbedf2;border-color: #f0c7d3;color: #9c3356; }
+html[data-ui-style="glass"] .friend-send-list { background: rgba(250,248,255,.97);box-shadow: 0 12px 26px rgba(78,57,133,.13); }
+html[data-ui-style="glass"] .notification-panel .collection-title>span { background: #eee9fa;color: var(--g-accent); }
+html[data-ui-style="glass"] .notification-list li,html[data-ui-style="glass"] .notification-list li.unread { border-color: var(--g-line);background: #f5f1fb; }
+html[data-ui-style="glass"] .notification-list li.unread { border-color: #c8b9e7; }
+html[data-ui-style="glass"] .notification-list .notification-entry { background: rgba(255,255,255,.5);color: var(--g-text); }
+html[data-ui-style="glass"] .notification-list .unread .notification-entry { background: #f4f0fd;box-shadow: inset 3px 0 var(--g-accent); }
+html[data-ui-style="glass"] :is(.notification-delete-all,.notification-delete-item) { color: #983454;background: #fbedf2;border-color: #ecc5d1; }
+html[data-ui-style="glass"] .notification-delete-item { background: #fff6f8; }
+html[data-ui-style="glass"] .notification-delete-item:hover { background: #f7dce6;color: #8a2849; }
+html[data-ui-style="glass"] .notification-list li:hover { border-color: #cdbdea;box-shadow: 0 6px 17px rgba(85,71,130,.1); }
+html[data-ui-style="glass"] .notification-list .notification-entry:focus-visible { outline-offset: -4px; }
+html[data-ui-style="glass"] .settings-toggle input { background: #d9d3e6;border-color: #c3bad5; }
+html[data-ui-style="glass"] .settings-toggle input:checked { background: #6b50bf;border-color: #6b50bf; }
+html[data-ui-style="glass"] .settings-link:hover { background: #f2eefb;color: var(--g-accent-ink); }
+html[data-ui-style="glass"] :is(.friend-self-tag button,.friend-search-field button,.friend-panels .friend-list button,.notification-read-all):hover:not(:disabled) { background: #e6ddf7;color: var(--g-accent-ink); }
+html[data-ui-style="glass"] :is(.settings-logout,.keep-error,.record-delete-control small) { color: #963656; }
+html[data-ui-style="glass"] .legal-notice { background: #faf4e6;color: #645233;border-color: #ecddb8; }
+html[data-ui-style="glass"] .landing-hero { background: radial-gradient(ellipse at 86% 52%,rgba(216,204,252,.4),transparent 58%),radial-gradient(ellipse at 7% 4%,rgba(255,255,255,.72),transparent 62%),var(--g-panel); }
+html[data-ui-style="glass"] .landing-visual { width: 100%;height: auto;aspect-ratio: 3/2;min-height: 0;position: relative;isolation: isolate;margin: 0; }
+html[data-ui-style="glass"] .landing-visual::before { content: "";position: absolute;inset: 6% 4%;border-radius: 29px;background: radial-gradient(circle at 50% 42%,rgba(192,171,238,.35),rgba(227,222,250,.3) 64%,transparent 78%);filter: blur(20px); }
+html[data-ui-style="glass"] .landing-visual-image { position: relative;display: block;width: 100%;height: 100%;object-fit: cover;border-radius: 24px;border: 1px solid rgba(255,255,255,.66);box-shadow: 0 15px 32px rgba(59,43,101,.18),inset 0 1px #fff;mask-image: radial-gradient(ellipse 80% 83% at center,#000 63%,transparent 100%); }
+html[data-ui-style="glass"] .site-footer { background: rgba(250,249,253,.65);color: var(--g-muted);border-color: var(--g-line);box-shadow: inset 0 1px #fff; }
+html[data-ui-style="glass"] .social-login-button { box-shadow: 0 5px 13px rgba(85,71,130,.09),inset 0 1px rgba(255,255,255,.5); }
+html[data-ui-style="glass"] .kakao-login { background: #fee500;color: #191919;border-color: #e4cc00; }
+html[data-ui-style="glass"] .naver-login { background: #03c75a;color: #092718;border-color: #03b152; }
+/* Drawing paper remains white so the saved stroke colors and eraser still agree. */
+html[data-ui-style="glass"] :is(.drawing-wrap,.drawing-launcher) { background: rgba(239,235,249,.66);border-color: #d6cce7; }
+html[data-ui-style="glass"] :is(.drawing-preview,.art-frame,.canvas-frame,.editor-canvas,.draw-surface,.preview-art,.play-art) { background: #fff;color: var(--g-text);border-color: #d1c9df; }
+html[data-ui-style="glass"] .preview-edit { background: #544575;color: white;border-color: #eeeafa; }
+html[data-ui-style="glass"] .drawing-editor { background: linear-gradient(145deg,#faf9fd,#f1edf8);color: var(--g-text); }
+html[data-ui-style="glass"] :is(.editor-header,.editor-toolbar) { background: rgba(250,249,253,.97);color: var(--g-text);border-color: var(--g-line);box-shadow: none; }
+html[data-ui-style="glass"] .editor-brushes button { background: rgba(255,255,255,.7);color: var(--g-text);border-color: var(--g-line); }
+html[data-ui-style="glass"] .editor-brushes button.selected { background: #e9e3fa;color: var(--g-accent);border-color: #b7a6df; }
+html[data-ui-style="glass"] .editor-width input::-webkit-slider-thumb { background: #fff;border: 2px solid var(--g-accent);box-shadow: 0 2px 8px rgba(72,50,126,.18); }
+html[data-ui-style="glass"] .editor-width input::-moz-range-thumb { background: #fff;border: 2px solid var(--g-accent); }
+html[data-ui-style="glass"] .editor-bottom .recent-color-tray { background: rgba(255,255,255,.75);border-color: var(--g-line); }
+html[data-ui-style="glass"] .palette-popover { background: rgba(250,248,255,.97);border-color: var(--g-line);color: var(--g-text);box-shadow: 0 15px 35px rgba(68,48,122,.17); }
+html[data-ui-style="glass"] .palette-title button { background: #eee9f8; }
+html[data-ui-style="glass"] .attempt-meter i.available { background: linear-gradient(135deg,#8e76d5,#5d43b8); }
+html[data-ui-style="glass"] .attempt-meter i.used { background: #d9d3e4; }
+html[data-ui-style="glass"] :is(button,a,input,select,textarea):focus-visible { outline: 3px solid var(--g-accent);outline-offset: 3px; }
+@media (hover:hover) and (pointer:fine) {
+  html[data-ui-style="glass"] :is(.primary-button,.clay-primary,.editor-done):hover:not(:disabled) { background: linear-gradient(135deg,#7e65d1,#6349b7);box-shadow: inset 0 1px #ffffff80,0 9px 19px rgba(85,60,168,.24); }
+  html[data-ui-style="glass"] :is(.landing-game-card,.account-link):hover { background: rgba(255,255,255,.72);border-color: #c9b9e8;box-shadow: 0 11px 25px rgba(85,71,130,.12); }
+  html[data-ui-style="glass"] .collection-panel .made-row>a:hover .collection-result { background: #dfd3f4; }
+  html[data-ui-style="glass"] .notification-delete-all:hover { background: #f6dce6; }
+}
+html[data-ui-style="glass"] .loading-challenge i { background: #b9a9df; }
+html[data-ui-style="glass"] .loading-challenge i:nth-child(2) { background: #aabfe2; }
+html[data-ui-style="glass"] .loading-challenge i:nth-child(3) { background: #b6d9ce; }
+/* The controller is the only thick cream capsule. The lens DOM and pointer logic do not change. */
+html[data-ui-style="glass"] .photo-glass-segmented::before { background: #fffefd;border-color: #fff;box-shadow: 0 8px 24px rgba(75,60,116,.12); }
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging)::before { box-shadow: 0 13px 30px rgba(75,60,116,.15); }
+html[data-ui-style="glass"] .photo-glass-rest { background: #eae6f2; }
+html[data-ui-style="glass"] .photo-glass-segmented button { color: #302b3c; }
+html[data-ui-style="glass"] .photo-glass-segmented button.is-preview { color: var(--g-accent); }
+html[data-ui-style="glass"] .photo-glass-segmented button:focus-visible { outline-color: var(--g-accent); }
+html[data-ui-style="glass"] .photo-glass-segmented { height: 80px;width: min(252px,calc(100vw - 46px));border-radius: 44px; }
+html[data-ui-style="glass"] .photo-glass-segmented button { height: 72px;font-size: 15px; }
+html[data-ui-style="glass"] .photo-glass-segmented button svg { width: 27px;height: 27px;stroke-width: 1.9; }
+html[data-ui-style="glass"] .photo-glass-lens { height: 92px; }
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-surface { box-shadow: inset 0 2px 3px #fff,inset 0 -4px 8px rgba(156,167,212,.17); }
+html[data-ui-style="glass"] .photo-glass-segmented button[aria-selected="true"] { color: var(--g-accent); }
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) button[aria-selected="true"]:not(.is-preview) { color: var(--g-segment-ink); }
+@media (max-width:700px) {
+  html[data-ui-style="glass"] .landing-visual { width: min(100%,360px);margin: 8px auto 0;height: auto;aspect-ratio: 3/2; }
+  html[data-ui-style="glass"] .landing-hero { padding-bottom: 22px; }
+  html[data-ui-style="glass"] .brand-mark { width: 38px;height: 38px; }
+}
+@media (max-width:360px) {
+  html[data-ui-style="glass"] .landing-visual { width: 100%;height: auto; }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  html[data-ui-style="glass"] :is(.clay-hero,.clay-card,.clay-surface) { background: #f9f7fd; }
+  html[data-ui-style="glass"] :is(.topbar,.profile-dropdown) { background: #faf9fd; }
+}
+
+/* Quiz app light glass, second design pass. Keep content and controls crisp. */
+html[data-ui-style="glass"] :is(.clay-hero,.clay-card) { border-radius: 24px; }
+html[data-ui-style="glass"] .clay-surface { border-radius: 18px; }
+html[data-ui-style="glass"] :is(.hero h1,.landing-hero h1,.login-heading h1,.account-heading h1) {
+  color: var(--ink);font-weight: 750;letter-spacing: -.05em;text-shadow: none;
+}
+html[data-ui-style="glass"] .landing-hero h1 { font-size: clamp(32px,3.9vw,44px);line-height: 1.22; }
+html[data-ui-style="glass"] :is(.hero h1,.account-heading h1,.login-heading h1) { font-size: clamp(28px,3.5vw,36px);line-height: 1.3; }
+html[data-ui-style="glass"] :is(.card-heading h2,.ready-card h2,.wrong-card h2) { font-weight: 700;line-height: 1.4; }
+html[data-ui-style="glass"] :is(.landing-hero-copy>p,.hero p,.login-card p,.account-intro,.field-help,.friend-search-panel .social-help) { color: var(--ink-secondary);line-height: 1.55; }
+html[data-ui-style="glass"] :is(.field-help,.landing-save-note,.collection-empty,.friend-search-hint,.settings-help) { font-size: 13px; }
+html[data-ui-style="glass"] :is(.clay-input,.friend-search-field .clay-input) {
+  min-height: 52px;border: 1px solid rgba(92,79,134,.18);border-radius: 14px;
+  background: var(--glass-control);color: var(--ink);box-shadow: inset 0 1px rgba(255,255,255,.8);
+}
+html[data-ui-style="glass"] :is(.clay-input,.friend-search-field .clay-input):hover:not(:disabled) { border-color: rgba(88,68,194,.38); }
+html[data-ui-style="glass"] :is(.clay-input,.friend-search-field .clay-input):focus { background: #fff;border-color: var(--focus);box-shadow: 0 0 0 3px rgba(88,68,194,.14); }
+html[data-ui-style="glass"] .clay-input::placeholder { color: #716c7d; }
+html[data-ui-style="glass"] :is(.primary-button,.clay-primary,.editor-done) {
+  border-color: rgba(78,61,179,.18);border-radius: 14px;background: var(--g-primary);color: #fff;
+  box-shadow: 0 7px 16px rgba(83,67,177,.18),inset 0 1px rgba(255,255,255,.28);
+  transition: transform 180ms ease,box-shadow 180ms ease,filter 180ms ease;
+}
+html[data-ui-style="glass"] :is(.primary-button,.clay-primary,.editor-done):active:not(:disabled) { transform: scale(.985); }
+html[data-ui-style="glass"] :is(.landing-secondary,.account-back,.copy-button,.quiet-button,.profile-trigger,.profile-sign-in,.keep-toggle,.ready-friend-button,.account-save-link,.friend-self-tag button,.friend-search-field button,.friend-list button,.notification-read-all,.tool-button,.palette-trigger,.example-toggle,.example-choices button,.hint-button,.solver-more,.site-footer-legal a) { border-radius: 14px;background: var(--glass-control); }
+html[data-ui-style="glass"] :is(.share-box,.friend-code,.topic-card,.hint-guide-card,.stat-grid>div,.account-overview>div,.settings-profile,.friend-search-results,.friend-self-tag) { background: var(--glass-control);border-color: var(--line-soft); }
+html[data-ui-style="glass"] :is(.landing-game-card,.account-link,.collection-list li) { color: var(--ink); }
+html[data-ui-style="glass"] :is(.landing-game-icon.word-icon,.form-card:not(.drawing-mode) .heading-icon,.play-card .heading-icon.word-icon) { background: linear-gradient(145deg,#fafdff,#dceafc);border-color: #b9d2f4;color: #315780; }
+html[data-ui-style="glass"] :is(.landing-game-icon.drawing-icon,.drawing-mode .heading-icon,.play-card .heading-icon.drawing-icon) { background: linear-gradient(145deg,#fffaf9,#fae2df);border-color: #f4c4be;color: #874640; }
+html[data-ui-style="glass"] :is(.landing-game-card,.account-link):hover { transform: none; }
+html[data-ui-style="glass"] :is(.success-orb,.result-card.won .success-orb) { color: var(--success);background: var(--success-soft);border-color: #b9dccb; }
+html[data-ui-style="glass"] .feedback:not(.is-wrong) { color: var(--success);background: var(--success-soft);border-color: #b9dccb; }
+html[data-ui-style="glass"] :is(.feedback.is-wrong,.error-message,.login-card .login-error,.record-delete-control>p) { color: var(--error);background: var(--error-soft);border-color: #e9c0c6; }
+html[data-ui-style="glass"] .result-card.won { background: linear-gradient(145deg,rgba(255,255,255,.78),rgba(227,243,236,.62)); }
+html[data-ui-style="glass"] .result-card.finished { background: linear-gradient(145deg,rgba(255,255,255,.78),rgba(251,233,236,.58)); }
+html[data-ui-style="glass"] .result-card.finished .success-orb { color: var(--error);background: var(--error-soft);border-color: #e9c0c6; }
+html[data-ui-style="glass"] :is(.friend-relation,.collection-kind,.account-soon) { color: var(--brand-strong)!important;background: var(--brand-soft);border-color: #d8cef4; }
+html[data-ui-style="glass"] :is(.collection-panel .record-actions .collection-play,.collection-panel .record-actions .ready-friend-button,.ready-friend-button) { color: var(--brand-strong);background: var(--brand-soft);border-color: #d8cef4; }
+html[data-ui-style="glass"] :is(.collection-panel .record-actions .record-delete,.notification-delete-all,.notification-delete-item) { color: var(--error);background: var(--error-soft);border-color: #e9c0c6; }
+html[data-ui-style="glass"] .notification-delete-item:hover { color: #8e3541;background: #f5d8de; }
+html[data-ui-style="glass"] :is(.editor-brushes button.selected,.keep-toggle,.hint-button) { color: var(--brand-strong);background: var(--brand-soft);border-color: #cabcf0; }
+html[data-ui-style="glass"] .editor-width input { accent-color: var(--brand); }
+html[data-ui-style="glass"] :is(.color-options button.selected,.palette-grid button.current,.editor-brushes button.selected) { outline-color: var(--focus); }
+html[data-ui-style="glass"] :is(.share-box .url-ellipsis,.friend-code strong) { color: var(--ink); }
+html[data-ui-style="glass"] :is(button,a,input,select,textarea,[role="tab"]):focus-visible { outline: 3px solid var(--focus);outline-offset: 3px; }
+html[data-ui-style="glass"] :is(.primary-button,.clay-primary,.photo-glass-segmented button):disabled { opacity: .62;color: #eeeaf7; }
+html[data-ui-style="glass"] .photo-glass-segmented { --g-segment-rest: var(--brand-soft); }
+html[data-ui-style="glass"] .photo-glass-rest { background: var(--brand-soft); }
+html[data-ui-style="glass"] .photo-glass-segmented::before { background: #fffefd; }
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging)::before { transform: scale(1.015,1.025); }
+html[data-ui-style="glass"] .photo-glass-segmented button[aria-selected="true"],html[data-ui-style="glass"] .photo-glass-segmented button.is-preview { color: var(--brand-strong); }
+html[data-ui-style="glass"] .photo-glass-lens { top: 0;width: calc(var(--segment-width) + 8px);height: 80px; }
+html[data-ui-style="glass"] .photo-glass-surface { clip-path: inset(4px 4px round 36px); }
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-surface { clip-path: inset(0 round 40px); }
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling .photo-glass-lens { animation: photo-glass-release-v2 260ms ease both; }
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling .photo-glass-surface { animation: photo-glass-fold-v2 260ms cubic-bezier(.16,1,.3,1) both; }
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling .photo-glass-rest { transition: opacity 190ms ease 70ms; }
+@keyframes photo-glass-release-v2 { 0%,30% { opacity:1; } 100% { opacity:0; } }
+@keyframes photo-glass-fold-v2 { 0%,30% { clip-path: inset(0 round 40px); } 100% { clip-path: inset(4px 4px round 36px); } }
+@media (hover:hover) and (pointer:fine) {
+  html[data-ui-style="glass"] :is(.primary-button,.clay-primary,.editor-done):hover:not(:disabled) { filter: brightness(1.035);transform: none; }
+  html[data-ui-style="glass"] :is(.landing-game-card,.account-link):hover { background: rgba(255,255,255,.76);border-color: rgba(88,68,194,.2);transform: none;box-shadow: 0 10px 24px rgba(65,53,104,.1); }
+}
+@media (max-width:700px) {
+  html[data-ui-style="glass"] .landing-hero h1 { font-size: clamp(27px,7.5vw,32px); }
+  html[data-ui-style="glass"] :is(.hero h1,.account-heading h1,.login-heading h1) { font-size: clamp(24px,6.5vw,30px); }
+  html[data-ui-style="glass"] :is(.clay-card,.clay-hero) { border-radius: 24px; }
+  html[data-ui-style="glass"] :is(.form-card,.play-card,.ready-card,.result-card) { padding-inline: clamp(20px,5vw,24px); }
+}
+@media (max-width:359px) {
+  html[data-ui-style="glass"] :is(.landing-main,.main-wrap,.login-main,.account-content,.legal-main) { max-width: calc(100% - 28px); }
+  html[data-ui-style="glass"] .photo-glass-segmented { width: min(252px,calc(100vw - 36px)); }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  html[data-ui-style="glass"] :is(.clay-card,.clay-hero) { background: #fff; }
+  html[data-ui-style="glass"] :is(.clay-surface,.friend-search-results,.topic-card) { background: #faf9fe; }
+}
+
+/* Create page: a shorter capsule with a glass water ripple on press and drag. */
+html[data-ui-style="glass"] .photo-glass-segmented { height: 68px;border-radius: 36px; }
+html[data-ui-style="glass"] .photo-glass-segmented button { height: 60px; }
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-rest { border-radius: 30px; }
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-lens {
+  top: -6px;width: calc(var(--segment-width) + 16px);height: 80px;
+}
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-surface {
+  border-radius: 40px;clip-path: inset(9px 8px round 32px);
+  background: linear-gradient(150deg,rgba(255,255,255,.96),rgba(230,241,255,.86) 53%,rgba(246,240,255,.94));
+  box-shadow: inset 0 2px 4px #fff,inset 0 -5px 10px rgba(125,166,221,.2),0 7px 18px rgba(90,97,157,.16);
+  transition: clip-path 230ms cubic-bezier(.2,.8,.2,1),border-radius 230ms ease;
+}
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-surface::after {
+  content:"";position:absolute;inset:-12px;border-radius:50%;pointer-events:none;opacity:0;
+  background: radial-gradient(ellipse at 50% 48%,rgba(255,255,255,.58) 0 17%,transparent 19% 25%,rgba(114,166,226,.36) 27% 28%,transparent 30% 41%,rgba(148,125,220,.28) 43% 44%,transparent 46% 100%);
+  transform:scale(.62);
+}
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-surface {
+  clip-path:inset(0 round 40px);border-radius:40% 47% 43% 46% / 45% 41% 48% 43%;
+}
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-surface::after {
+  animation:glass-water-ripple 420ms ease-out both;
+}
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling .photo-glass-surface::after {
+  animation:glass-water-ripple 260ms ease-out both;
+}
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling .photo-glass-surface {
+  animation:glass-water-fold 260ms cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes glass-water-ripple { 0%{opacity:0;transform:scale(.62)} 26%{opacity:.9} 100%{opacity:.42;transform:scale(1.12)} }
+@keyframes glass-water-fold { 0%,30%{clip-path:inset(0 round 40px);border-radius:40% 47% 43% 46% / 45% 41% 48% 43%} 100%{clip-path:inset(9px 8px round 32px);border-radius:40px} }
+
+/* The automatic hint cards carry a gentle apricot accent within the light theme. */
+html[data-ui-style="glass"] .form-card .hint-guide-card {
+  background:linear-gradient(135deg,rgba(255,248,239,.94),rgba(255,234,221,.78));
+  border-color:rgba(203,145,119,.27);box-shadow:inset 0 1px rgba(255,255,255,.95),0 3px 9px rgba(147,108,90,.06);
+}
+html[data-ui-style="glass"] .form-card .hint-guide-card strong { color:#684d49; }
+html[data-ui-style="glass"] .form-card .hint-guide-card span { color:#755e5a; }
+
+/* Footer legal links are readable text links without button surfaces. */
+html[data-ui-style="glass"] .site-footer-legal a {
+  min-height:44px;padding:0 8px;border:0;border-radius:0;background:transparent;
+  color:var(--ink-secondary);box-shadow:none;text-decoration:none;text-underline-offset:4px;
+}
+html[data-ui-style="glass"] .site-footer-legal a:hover:not(:disabled),
+html[data-ui-style="glass"] .site-footer-legal a:focus-visible {
+  background:transparent;color:var(--brand-strong);box-shadow:none;transform:none;text-decoration:underline;
+}
+@media (max-width:360px) {
+  html[data-ui-style="glass"] .site-footer-legal a { padding-inline:5px; }
+}
