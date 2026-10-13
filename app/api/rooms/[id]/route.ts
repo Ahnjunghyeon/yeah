@@ -5,7 +5,7 @@ import { currentRoomUserId } from "@/lib/current-room-user";
 import { safeStrokes } from "@/lib/game";
 import { ensureProfile } from "@/lib/social";
 import { socialApiError } from "@/lib/social-api-error";
-import { advance, chooseWords, DRAW_TIME, isFriend, nextRelay, relayDrawingAllowed, relayTurn, ROOM_LIFETIME, roomDb, roomError, validRoomId, type Member, type RelayEntry, type Room } from "@/lib/rooms";
+import { advance, chooseWords, DRAW_TIME, isFriend, nextRelay, RELAY_TIME, relayDrawingAllowed, relayTurn, ROOM_LIFETIME, roomDb, roomError, validRoomId, type Member, type RelayEntry, type Room } from "@/lib/rooms";
 import { guessText } from "@/lib/rooms";
 import { roomResponse } from "@/lib/room-state";
 
@@ -56,7 +56,9 @@ export async function POST(request: Request, { params }: Ctx) {
       if (room.visibility === "friends" && room.host_user_id !== userId && !await isFriend(tx, room.host_user_id, userId))
         return { error: "친구에게만 공개된 방이에요.", status: 403 };
       const members = await membersFor(tx, id);
+      const beforeAdvance = room.status;
       await advance(tx, room, members);
+      if (beforeAdvance !== room.status && room.status === "finished") members.forEach(member => { member.ready = false; });
       const me = members.find(m => m.user_id === userId);
       if (action === "join") {
         if (room.status !== "waiting") return { error: "이미 시작한 방이에요.", status: 409 };
@@ -68,7 +70,7 @@ export async function POST(request: Request, { params }: Ctx) {
       }
       if (!me) return { error: "이 방의 참가자가 아니에요.", status: 403 };
       if (action === "ready") {
-        if (room.status !== "waiting" || typeof body.ready !== "boolean") return { error: "대기 중에만 준비 상태를 바꿀 수 있어요.", status: 409 };
+        if ((room.status !== "waiting" && room.status !== "finished") || typeof body.ready !== "boolean") return { error: "대기 중이거나 게임이 끝난 뒤 준비할 수 있어요.", status: 409 };
         await tx`UPDATE game_members SET ready=${body.ready} WHERE room_id=${id} AND user_id=${userId}`;
         return { ok: true };
       }
@@ -94,7 +96,7 @@ export async function POST(request: Request, { params }: Ctx) {
         return { ok: true };
       }
       if (action === "start") {
-        if (room.status !== "waiting" || room.host_user_id !== userId) return { error: "방장만 대기 중인 방을 시작할 수 있어요.", status: 403 };
+        if ((room.status !== "waiting" && room.status !== "finished") || room.host_user_id !== userId) return { error: "방장만 게임을 시작할 수 있어요.", status: 403 };
         if (members.length < 3 || !members.every(m => m.ready)) return { error: "세 명 이상 모여 모두 준비하면 시작할 수 있어요.", status: 409 };
         const nextStatus = room.game_type === "mafia" ? "drawing" : "relay";
         const odd = room.game_type === "mafia" ? members[randomInt(members.length)].user_id : null;
@@ -102,8 +104,14 @@ export async function POST(request: Request, { params }: Ctx) {
         const lastGuesserIndex = members.findIndex(m => m.user_id === room.guesser_user_id);
         const guesser = room.game_type === "relay"
           ? members[lastGuesserIndex < 0 ? randomInt(members.length) : (lastGuesserIndex + 1) % members.length].user_id : null;
-        const ends = Date.now() + DRAW_TIME;
-        await tx`UPDATE game_rooms SET status=${nextStatus},odd_user_id=${odd},guesser_user_id=${guesser},phase_ends_at=${ends},turn_index=0,expires_at=${Date.now() + ROOM_LIFETIME} WHERE id=${id}`;
+        const [newSeed, newOdd] = room.status === "finished" ? chooseWords() : [room.seed_word, room.odd_word];
+        if (room.status === "finished") {
+          await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
+          await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
+        }
+        const ends = Date.now() + (room.game_type === "mafia" ? DRAW_TIME : RELAY_TIME);
+        await tx`UPDATE game_rooms SET status=${nextStatus},seed_word=${newSeed},odd_word=${room.game_type === "mafia" ? newOdd : null},
+          odd_user_id=${odd},guesser_user_id=${guesser},winner=NULL,phase_ends_at=${ends},turn_index=0,expires_at=${Date.now() + ROOM_LIFETIME} WHERE id=${id}`;
         return { ok: true };
       }
       if (action === "draw") {

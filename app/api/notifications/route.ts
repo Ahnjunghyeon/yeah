@@ -16,13 +16,13 @@ export async function GET(request: Request) {
   }
   await ensureProfile(user);
   const [items, counts] = await Promise.all([
-    db()`SELECT n.id,n.kind,n.question_id,n.created_at::text,n.read_at::text,p.nickname,p.profile_image
+    db()`SELECT n.id,n.kind,n.question_id,n.room_id,n.created_at::text,n.read_at::text,p.nickname,p.profile_image
       FROM app_notifications n JOIN user_profiles p ON p.user_id=n.actor_id
       WHERE n.recipient_id=${user.id} ORDER BY n.created_at DESC LIMIT 30`,
     db()`SELECT COUNT(*)::int AS unread FROM app_notifications WHERE recipient_id=${user.id} AND read_at IS NULL`,
   ]);
   return Response.json({ unread: Number(counts[0]?.unread ?? 0), items: items.map(item => ({
-    id: item.id, kind: item.kind, questionId: item.question_id,
+    id: item.id, kind: item.kind, questionId: item.question_id, roomId: item.room_id,
     name: item.nickname, image: item.profile_image, createdAt: Number(item.created_at),
     read: item.read_at !== null,
   })) });

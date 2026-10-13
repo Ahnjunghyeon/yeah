@@ -12,8 +12,14 @@ async function membersFor(tx: TransactionSql, id: string) {
 
 export async function roomResponse(id: string, userId: string) {
     const sql = roomDb();
-    let [room] = await sql<Room[]>`SELECT id,host_user_id,title,game_type,visibility,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
-      phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id}`;
+    const load = () => Promise.all([
+      sql<Room[]>`SELECT id,host_user_id,title,game_type,visibility,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
+        phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id}`,
+      sql<(Member & { profile_image: string | null })[]>`SELECT m.user_id,m.nickname,m.ready,m.drawing,m.drawing_aspect,m.vote_for,m.joined_at::text,p.profile_image
+        FROM game_members m LEFT JOIN user_profiles p ON p.user_id=m.user_id WHERE m.room_id=${id} ORDER BY m.joined_at,m.user_id`,
+    ]);
+    let [rooms, members] = await load();
+    let room = rooms[0];
     if (!room || Number(room.expires_at) <= Date.now()) return roomError("방이 없거나 이용 시간이 지났어요.", 404);
     if (room.visibility === "friends" && room.host_user_id !== userId) {
       const [low, high] = friendPair(room.host_user_id, userId);
@@ -26,12 +32,10 @@ export async function roomResponse(id: string, userId: string) {
           phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id} FOR UPDATE`;
         if (locked && locked.status !== "finished") await advance(tx, locked, await membersFor(tx, id));
       });
-      [room] = await sql<Room[]>`SELECT id,host_user_id,title,game_type,visibility,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
-        phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id}`;
+      [rooms, members] = await load();
+      room = rooms[0];
       if (!room) return roomError("방을 찾을 수 없어요.", 404);
     }
-    const members = await sql<(Member & { profile_image: string | null })[]>`SELECT m.user_id,m.nickname,m.ready,m.drawing,m.drawing_aspect,m.vote_for,m.joined_at::text,p.profile_image
-      FROM game_members m LEFT JOIN user_profiles p ON p.user_id=m.user_id WHERE m.room_id=${id} ORDER BY m.joined_at,m.user_id`;
     const me = members.find(m => m.user_id === userId);
     if (!me && room.status !== "waiting") return roomError("이미 시작한 방이에요.", 403);
     const showDrawings = room.status === "voting" || room.status === "finished";
@@ -45,7 +49,7 @@ export async function roomResponse(id: string, userId: string) {
     const activeTurn = room.status === "relay" && turnMember?.user_id === userId;
     const previousDrawing = [...entries].reverse().find(e => e.kind === "drawing" && e.drawing);
     const drawingTurn = room.status === "relay" && room.turn_index < drawers.length;
-    const canSeeRelayDrawing = !!me && (room.status === "finished" || userId !== room.guesser_user_id || !drawingTurn && activeTurn);
+    const canSeeRelayDrawing = !!me && (room.status === "relay" || room.status === "finished");
     const sharedDrawing = canSeeRelayDrawing && previousDrawing?.drawing ? safeStrokes(JSON.parse(previousDrawing.drawing)) : null;
     const final = room.status === "finished" && room.game_type === "relay" && room.guesser_user_id ? relayResult(room, members, entries) : null;
     return Response.json({

@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS app_notifications (
   recipient_id UUID NOT NULL REFERENCES user_profiles(user_id) ON DELETE CASCADE,
   actor_id UUID NOT NULL REFERENCES user_profiles(user_id) ON DELETE CASCADE,
   question_id TEXT REFERENCES questions(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK(kind IN ('friend_request','friend_accept','question_invite','question_solved','question_finished')),
+  kind TEXT NOT NULL CHECK(kind IN ('friend_request','friend_accept','question_invite','question_solved','question_finished','room_invite')),
   created_at BIGINT NOT NULL, read_at BIGINT,
   CHECK (recipient_id <> actor_id)
 );
@@ -141,3 +141,5 @@ CREATE INDEX IF NOT EXISTS game_members_user_idx ON game_members(user_id,room_id
 ALTER TABLE game_rooms ENABLE ROW LEVEL SECURITY;
 ALTER TABLE game_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relay_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_notifications ADD COLUMN IF NOT EXISTS room_id TEXT REFERENCES game_rooms(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS app_notifications_room_invite_idx ON app_notifications(room_id,recipient_id) WHERE kind='room_invite';

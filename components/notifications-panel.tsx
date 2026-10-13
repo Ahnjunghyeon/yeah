@@ -6,10 +6,10 @@ import { CheckCheck, Trash2 } from "lucide-react";
 import { FriendFace } from "@/components/friends-panel";
 import { readApiResponse } from "@/lib/read-api-response";
 
-type Item = { id: string; kind: "friend_request" | "friend_accept" | "question_invite" | "question_solved" | "question_finished"; questionId: string | null; name: string; image: string | null; read: boolean; createdAt: number };
+type Item = { id: string; kind: "friend_request" | "friend_accept" | "question_invite" | "question_solved" | "question_finished" | "room_invite"; questionId: string | null; roomId: string | null; name: string; image: string | null; read: boolean; createdAt: number };
 type Inbox = { unread: number; items: Item[] };
-const description = (item: Item) => item.kind === "friend_request" ? `${item.name}님께서 친구 요청을 보냈어요.` : item.kind === "friend_accept" ? `${item.name}님과 친구가 되었어요!` : item.kind === "question_invite" ? `${item.name}님께서 문제를 보내셨어요.` : item.kind === "question_solved" ? `${item.name}님께서 보낸 문제를 맞혔어요!` : `${item.name}님께서 보낸 문제에 도전했어요.`;
-const destination = (item: Item) => item.kind === "question_invite" && item.questionId ? `/p/${item.questionId}` : (item.kind === "question_solved" || item.kind === "question_finished") && item.questionId ? `/manage/${item.questionId}` : "/friends";
+const description = (item: Item) => item.kind === "friend_request" ? `${item.name}님께서 친구 요청을 보냈어요.` : item.kind === "friend_accept" ? `${item.name}님과 친구가 되었어요!` : item.kind === "room_invite" ? `${item.name}님이 게임 방으로 초대했어요!` : item.kind === "question_invite" ? `${item.name}님께서 문제를 보내셨어요.` : item.kind === "question_solved" ? `${item.name}님께서 보낸 문제를 맞혔어요!` : `${item.name}님께서 보낸 문제에 도전했어요.`;
+const destination = (item: Item) => item.kind === "room_invite" ? item.roomId ? `/rooms/${item.roomId}` : "/rooms" : item.kind === "question_invite" && item.questionId ? `/p/${item.questionId}` : (item.kind === "question_solved" || item.kind === "question_finished") && item.questionId ? `/manage/${item.questionId}` : "/friends";
 
 export function NotificationsPanel() {
   const [inbox, setInbox] = useState<Inbox | null>(null);
