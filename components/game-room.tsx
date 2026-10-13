@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Clock3, LockKeyhole, Power, Send, UsersRound } from "lucide-react";
+import { ArrowRight, Bot, Check, Clock3, FlaskConical, LockKeyhole, Power, Send, UsersRound } from "lucide-react";
 import { GameIcon } from "@/components/game-icon";
 import { DrawingBoard, StrokeArt } from "@/components/drawing-board";
 import { RoomInvites } from "@/components/room-invites";
@@ -12,7 +12,7 @@ import type { Stroke } from "@/lib/game";
 import { createClient } from "@/lib/supabase/browser";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
-type Member = { id: string; nickname: string; profileImage: string | null; isHost: boolean; ready: boolean; submitted: boolean; voted: boolean; drawing: Stroke[] | null; drawingAspect: number | null; voteFor: string | null };
+type Member = { id: string; nickname: string; profileImage: string | null; isHost: boolean; isBot: boolean; ready: boolean; submitted: boolean; voted: boolean; drawing: Stroke[] | null; drawingAspect: number | null; voteFor: string | null };
 type LiveDrawing = { strokes: Stroke[]; active: Stroke | null; aspect: number };
 type ArtPayload = { userId?: unknown; strokes?: unknown; stroke?: unknown; index?: unknown; aspect?: unknown };
 type ChatMessage = { id: string; userId: string; text: string };
@@ -27,7 +27,7 @@ function validStroke(value: unknown): value is Stroke {
 }
 type Entry = { turnIndex: number; userId: string; kind: "drawing" | "guess"; word: string | null; drawing: Stroke[] | null; drawingAspect: number };
 export type RoomState = {
-  id: string; title: string; gameType: "mafia" | "relay"; visibility: "public" | "friends";
+  id: string; title: string; gameType: "mafia" | "relay"; visibility: "public" | "friends"; testMode: boolean;
   status: "waiting" | "drawing" | "voting" | "relay" | "finished";
   phaseEndsAt: number | null; turnIndex: number; turnName: string | null; memberCount: number;
   winner: "players" | "mafia" | null; oddUserId: string | null; commonWord: string | null; oddWord: string | null;
@@ -53,6 +53,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const [seconds, setSeconds] = useState(0);
   const [liveDrawings, setLiveDrawings] = useState<Record<string, LiveDrawing>>({});
   const [artConnected, setArtConnected] = useState(false);
+  const [botFrames, setBotFrames] = useState(0);
   const [artError, setArtError] = useState("");
   const [artRetry, setArtRetry] = useState(0);
   const [stateError, setStateError] = useState("");
@@ -74,6 +75,8 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const aspectRef = useRef(aspect);
   const requestSeq = useRef(0);
   const readyPendingRef = useRef<boolean | null>(null);
+  const botPendingRef = useRef(false);
+  const [botBusy, setBotBusy] = useState(false);
   useEffect(() => { roomRef.current = room; }, [room]);
   useEffect(() => { strokesRef.current = strokes; }, [strokes]);
   useEffect(() => { aspectRef.current = aspect; }, [aspect]);
@@ -203,6 +206,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
         const matchingArtist = r.status === "drawing" && r.gameType === "mafia"
           || r.status === "relay" && r.relay?.currentKind === "drawing" && r.relay.currentDrawerId === uid;
         if (!matchingArtist) return;
+        if (r.testMode && r.members.some(m => m.id === uid && m.isBot)) setBotFrames(n => n + 1);
         const ratio = Number(payload.aspect);
         if (!Number.isFinite(ratio) || ratio < .3 || ratio > 6) return;
         if (kind === "snapshot") {
@@ -267,6 +271,36 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     }).catch(() => {});
     return () => { active = false; if (channel) void supabase.removeChannel(channel); if (chatChannel.current === channel) chatChannel.current = null; };
   }, [id, canChat]);
+
+  const botAction = useCallback(async (action: "add" | "remove" | "ready" | "step", values: Record<string, unknown> = {}) => {
+    if (botPendingRef.current) return;
+    botPendingRef.current = true; setBotBusy(true);
+    try {
+      const response = await fetch(`/api/rooms/${id}/bots`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...values }) });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload) throw new Error(payload?.error || "봇 요청을 처리하지 못했어요.");
+      if (payload.room?.status) { ++requestSeq.current; applyRoom(payload.room as RoomState); }
+      else if (!payload.idle) await refresh(true);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "봇 연결을 확인해 주세요."); }
+    finally { botPendingRef.current = false; setBotBusy(false); }
+  }, [id, applyRoom, refresh]);
+
+  const botStepKey = room?.testMode && room.me?.isHost ? room.status === "drawing" && room.me.submitted
+    ? `${room.status}:${room.members.filter(m => m.isBot && m.submitted).length}`
+    : room.status === "voting" && room.me.voted
+      ? `${room.status}:${room.members.filter(m => m.isBot && m.voted).length}`
+      : room.status === "relay" && room.relay?.currentDrawerId && room.members.some(m => m.id === room.relay?.currentDrawerId && m.isBot)
+        ? `relay:${room.turnIndex}`
+        : room.status === "relay" && room.relay?.currentKind === "guess" && room.members.some(m => m.id === room.relay?.guesserId && m.isBot)
+          ? `guess:${room.turnIndex}` : null : null;
+  useEffect(() => {
+    if (!botStepKey || !room?.testMode || !room.me?.isHost) return;
+    // Drawing only starts after subscribing, so this test can expose a broken art channel.
+    if ((room.status === "drawing" || room.status === "relay" && room.relay?.currentKind === "drawing") && !artConnected) return;
+    const timer = window.setTimeout(() => void botAction("step"), 550);
+    return () => window.clearTimeout(timer);
+  }, [botStepKey, room?.testMode, room?.me?.isHost, room?.status, room?.relay?.currentKind, artConnected, botAction]);
 
   function sendChat(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -373,15 +407,18 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
       : <div className="mafia-no-drawing">{artConnected ? "첫 선을 기다리는 중…" : "그림 연결 중…"}</div>;
 
   return <div className="mafia-room">
-    <section className="clay-surface mafia-panel mafia-room-head"><div className="mafia-title-line"><span className="mafia-mark game-mark"><GameIcon name={room.gameType} size={60} /></span><div><h1>{room.title}</h1><p>{room.gameType === "relay" ? "그림 이어맞추기" : "그림 마피아"} · {room.visibility === "friends" ? <><LockKeyhole size={13} /> 친구방</> : "전체방"}</p></div></div>{room.phaseEndsAt && <span className="mafia-timer" role="timer" aria-label={`남은 시간 ${seconds}초`}><Clock3 size={15} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}</section>
+    <section className="clay-surface mafia-panel mafia-room-head"><div className="mafia-title-line"><span className="mafia-mark game-mark"><GameIcon name={room.gameType} size={60} /></span><div><h1>{room.title}</h1><p>{room.gameType === "relay" ? "그림 이어맞추기" : "그림 마피아"} · {room.testMode ? "혼자 실전 TEST" : room.visibility === "friends" ? <><LockKeyhole size={13} /> 친구방</> : "전체방"}</p></div></div>{room.phaseEndsAt && <span className="mafia-timer" role="timer" aria-label={`남은 시간 ${seconds}초`}><Clock3 size={15} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}</section>
+
+    {room.testMode && <aside className="room-test-banner" role="status"><FlaskConical size={18} /><span>실제 테스트방 · 비공개 그림 채널 {artConnected ? "연결됨" : isDrawing ? "연결 중" : "게임 중 연결"} · 받은 봇 그림 이벤트 {botFrames}개</span></aside>}
 
     {room.status === "waiting" && <section className="clay-surface mafia-panel room-lobby"><div className="room-lobby-header"><div><h2>게임 대기실</h2><p>3~8명이 모여 모두 준비하면 방장이 시작해요.</p></div><strong>{room.members.filter(m => m.ready).length}/{room.memberCount} 준비</strong></div>
-      <div className="room-seat-grid" aria-label="참가자와 준비 상태">{room.members.map(m => <article key={m.id} className={`room-seat ${m.ready ? "is-ready" : ""}`}><div className="room-seat-avatar">{m.profileImage ? <Image src={m.profileImage} alt="" width={49} height={49} unoptimized referrerPolicy="no-referrer" /> : <span aria-hidden="true">{m.nickname.slice(0, 1)}</span>}</div><div className="room-seat-detail"><strong>{m.nickname}{m.id === me?.id && <em>나</em>}</strong><small>{m.isHost ? "방장" : "참가자"}</small></div><span className={`room-seat-state ${m.ready ? "ready" : ""}`}>{m.ready ? <><Check size={13} /> 준비 완료</> : "준비 전"}</span></article>)}{Array.from({ length: Math.max(0, 3 - room.memberCount) }, (_, i) => <div key={`empty-${i}`} className="room-seat empty"><span className="room-empty-avatar"><UsersRound size={19} /></span><span>친구를 기다리는 중</span></div>)}</div>
+      <div className="room-seat-grid" aria-label="참가자와 준비 상태">{room.members.map(m => <article key={m.id} className={`room-seat ${m.ready ? "is-ready" : ""}`}><div className="room-seat-avatar">{m.isBot ? <Bot size={24} /> : m.profileImage ? <Image src={m.profileImage} alt="" width={49} height={49} unoptimized referrerPolicy="no-referrer" /> : <span aria-hidden="true">{m.nickname.slice(0, 1)}</span>}</div><div className="room-seat-detail"><strong>{m.nickname}{m.id === me?.id && <em>나</em>}</strong><small>{m.isHost ? "방장" : m.isBot ? "테스트 봇" : "참가자"}</small></div><span className={`room-seat-state ${m.ready ? "ready" : ""}`}>{m.ready ? <><Check size={13} /> 준비 완료</> : "준비 전"}</span>{room.testMode && m.isBot && <button className="room-bot-remove" type="button" disabled={botBusy} onClick={() => void botAction("remove", { botId: m.id })} aria-label={`${m.nickname} 빼기`}>빼기</button>}</article>)}{Array.from({ length: Math.max(0, 3 - room.memberCount) }, (_, i) => <div key={`empty-${i}`} className="room-seat empty"><span className="room-empty-avatar"><UsersRound size={19} /></span><span>친구를 기다리는 중</span></div>)}</div>
+      {room.testMode && me?.isHost && <div className="room-bot-tools"><p>나와 봇 두 명이면 바로 세 명이 됩니다. 봇은 준비 후 게임에서 자동으로 그림을 그리고 투표해요.</p><div><button type="button" className="mafia-soft-button" disabled={botBusy || room.memberCount >= 8} onClick={() => void botAction("add")}><Bot size={17} /> 봇 추가</button><button type="button" className="mafia-soft-button" disabled={botBusy || !room.members.some(m => m.isBot)} onClick={() => void botAction("ready", { ready: !room.members.filter(m => m.isBot).every(m => m.ready) })}>{room.members.filter(m => m.isBot).every(m => m.ready) ? "봇 준비 취소" : "봇 모두 준비"}</button></div></div>}
       {!me && room.canJoin && <button className="clay-primary mafia-wide" disabled={busy} onClick={() => void act("join")}>이 방에 참여하기</button>}
       {!me && !room.canJoin && <p className="mafia-notice">방이 가득 찼어요. 다른 방을 둘러보세요.</p>}
       {me && <div className="room-lobby-actions"><button className={me.ready ? "mafia-soft-button" : "clay-primary"} disabled={busy} onClick={() => void act("ready", { ready: !me.ready })}>{me.ready ? "준비 취소" : "준비 완료"}</button>{me.isHost && <button className="clay-primary" disabled={busy || !everyoneReady} onClick={() => void act("start")}>{busy ? "확인 중…" : "모두 준비했어요 · 시작"}</button>}</div>}
       {me?.isHost && !everyoneReady && <p className="mafia-hint">{room.memberCount < 3 ? `친구 ${3 - room.memberCount}명만 더 모이면 시작할 수 있어요.` : "모든 친구가 준비 버튼을 누르기를 기다려요."}</p>}
-      {me?.isHost && <RoomInvites roomId={id} memberIds={room.members.map(member => member.id)} />}
+      {me?.isHost && !room.testMode && <RoomInvites roomId={id} memberIds={room.members.map(member => member.id)} />}
       {me && <button type="button" className="room-leave" disabled={busy} onClick={() => { if (window.confirm(me.isHost ? "방을 닫으면 모든 참가자가 이 방에서 나가게 됩니다. 닫을까요?" : "방에서 나갈까요?")) void act("leave"); }}><Power size={17} />{me.isHost ? "방 닫기" : "방 나가기"}</button>}
     </section>}
 
@@ -405,7 +442,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     {room.gameType === "relay" && room.status === "finished" && <section className="clay-surface mafia-panel relay-result"><h2>{!room.relay?.final ? "이전 방식으로 이어진 그림이에요" : room.relay.final.correct ? "정답! 함께 그린 그림이 통했어요" : "이번 그림은 아쉽게 못 맞혔어요"}</h2><p>제시어 <strong>{room.relay?.seedWord}</strong>{room.relay?.final && <> · 마지막 답 <strong>{room.relay.final.guess || "시간 초과"}</strong></>}</p>{room.relay?.final && <><div className="relay-scoreboard">{room.relay.final.scores.map(score => <span key={score.userId}>{room.members.find(m => m.id === score.userId)?.nickname} <strong>+{score.points}점</strong></span>)}</div><p>정답이면 맞힌 친구 100점, 그림 친구들은 100점을 나눠 받아요. 그림을 추가하지 못한 차례는 0점이에요.</p></>}<ol className="relay-timeline">{room.relay?.entries?.map(entry => <li key={entry.turnIndex}><span className="relay-step-number">{entry.turnIndex + 1}</span><div><h3>{room.members.find(m => m.id === entry.userId)?.nickname} · {entry.kind === "drawing" ? "이어 그리기" : "정답"}</h3>{entry.kind === "drawing" ? entry.drawing?.length ? <StrokeArt strokes={entry.drawing} aspect={entry.drawingAspect} /> : <p>시간 안에 그림을 더하지 못했어요.</p> : <p>{entry.word || "시간 안에 제출하지 못했어요"}</p>}</div></li>)}</ol></section>}
 
     {room.status === "finished" && <div className="room-end-actions">
-      {me && <div className="room-next-round"><h2>같은 멤버로 한 판 더?</h2><p>{room.members.filter(member => member.ready).length}/{room.memberCount}명 준비 완료 · 세 명 이상 준비하면 방장이 바로 시작할 수 있어요.</p><div className="room-lobby-actions"><button type="button" className={me.ready ? "mafia-soft-button" : "clay-primary"} disabled={busy} onClick={() => void act("ready", { ready: !me.ready })}>{me.ready ? "준비 취소" : "다음 판 준비 완료"}</button>{me.isHost && <button type="button" className="clay-primary" disabled={busy || !everyoneReady} onClick={() => void act("start")}>{busy ? "시작 중…" : "다음 판 바로 시작"}</button>}</div></div>}
+      {me && <div className="room-next-round"><h2>같은 멤버로 한 판 더?</h2><p>{room.members.filter(member => member.ready).length}/{room.memberCount}명 준비 완료 · 세 명 이상 준비하면 방장이 바로 시작할 수 있어요.</p><div className="room-lobby-actions"><button type="button" className={me.ready ? "mafia-soft-button" : "clay-primary"} disabled={busy} onClick={() => void act("ready", { ready: !me.ready })}>{me.ready ? "준비 취소" : "다음 판 준비 완료"}</button>{room.testMode && room.members.some(m => m.isBot) && <button type="button" className="mafia-soft-button" disabled={botBusy} onClick={() => void botAction("ready", { ready: !room.members.filter(m => m.isBot).every(m => m.ready) })}>{room.members.filter(m => m.isBot).every(m => m.ready) ? "봇 준비 취소" : "봇 다시 준비"}</button>}{me.isHost && <button type="button" className="clay-primary" disabled={busy || !everyoneReady} onClick={() => void act("start")}>{busy ? "시작 중…" : "다음 판 바로 시작"}</button>}</div></div>}
       <Link className="mafia-soft-button" href="/rooms">새 방 만들기 <ArrowRight size={17} /></Link><Link className="mafia-soft-button" href="/">다른 방 둘러보기</Link>
       {me?.isHost && <button type="button" className="room-leave" disabled={busy} onClick={() => { if (window.confirm("이 방과 결과를 삭제할까요?")) void act("close"); }}>결과와 방 삭제</button>}
       <small className="room-result-expiry">결과는 게임 종료 후 약 30분 동안 볼 수 있어요. 다음 판을 시작하면 이전 판의 그림과 결과가 정리됩니다.</small>

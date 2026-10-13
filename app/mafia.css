@@ -56,3 +56,9 @@ html[data-reduce-motion="true"] .mafia-main{animation:none}
 .room-invite-avatar{display:grid;place-items:center;width:35px;height:35px;overflow:hidden;flex:none;border-radius:50%;background:#ddd3ef;color:#574480;font-weight:800}.room-invite-avatar img{width:100%;height:100%;object-fit:cover}
 .room-invite-friend button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:35px;padding:0 10px;border:1px solid #cfbee6;border-radius:11px;background:#f1eafa;color:#5c4185;font:inherit;font-size:12px;font-weight:800;cursor:pointer}.room-invite-friend button:disabled{opacity:.5;cursor:default}
 .room-invites-empty{margin-top:13px}
+
+/* Real-room solo test controls, after the general room form rules. */
+.mafia-create .room-test-toggle input{position:static;flex:none;width:19px;height:19px;min-height:19px;margin:0;padding:0;accent-color:#825dbb;box-shadow:none}
+.room-test-toggle{transition:border-color .18s,background-color .18s,transform .18s}.room-test-toggle:hover{transform:translateY(-1px)}
+.room-bot-remove{flex:none;padding:6px 4px;min-height:36px}
+@media(max-width:400px){.room-seat{flex-wrap:wrap}.room-seat-detail{flex:1}.room-seat-state{margin-left:0}.room-bot-remove{margin-left:auto}.room-bot-tools>div>*{flex:1}}

@@ -17,9 +17,22 @@ export const validRoomId = (id: string) => /^[0-9a-f]{18}$/.test(id);
 
 export type RoomType = "mafia" | "relay";
 export type RoomStatus = "waiting" | "drawing" | "voting" | "relay" | "finished";
-export type Room = { id: string; host_user_id: string; title: string; game_type: RoomType; visibility: "public" | "friends"; status: RoomStatus; seed_word: string; odd_word: string | null; odd_user_id: string | null; guesser_user_id: string | null; winner: "players" | "mafia" | null; phase_ends_at: string | null; turn_index: number; expires_at: string; created_at: string };
-export type Member = { user_id: string; nickname: string; ready: boolean; drawing: string | null; drawing_aspect: number; vote_for: string | null; joined_at: string };
+export type Room = { id: string; host_user_id: string; title: string; game_type: RoomType; visibility: "public" | "friends"; test_mode: boolean; status: RoomStatus; seed_word: string; odd_word: string | null; odd_user_id: string | null; guesser_user_id: string | null; winner: "players" | "mafia" | null; phase_ends_at: string | null; turn_index: number; expires_at: string; created_at: string };
+export type Member = { user_id: string; nickname: string; ready: boolean; drawing: string | null; drawing_aspect: number; vote_for: string | null; joined_at: string; is_bot: boolean; profile_image?: string | null };
 export type RelayEntry = { turn_index: number; user_id: string; kind: "drawing" | "guess"; word: string | null; drawing: string | null; drawing_aspect: number };
+
+export async function roomMembers(tx: TransactionSql, id: string) {
+  return tx<Member[]>`SELECT m.user_id,m.nickname,m.ready,m.drawing,m.drawing_aspect,m.vote_for,m.joined_at::text,
+      false AS is_bot,p.profile_image FROM game_members m LEFT JOIN user_profiles p ON p.user_id=m.user_id WHERE m.room_id=${id}
+    UNION ALL
+    SELECT b.bot_id AS user_id,b.nickname,b.ready,b.drawing,b.drawing_aspect,b.vote_for,b.joined_at::text,
+      true AS is_bot,NULL::text AS profile_image FROM room_test_bots b WHERE b.room_id=${id}
+    ORDER BY joined_at,user_id`;
+}
+
+export function entryActor(room: Room, member: Member) {
+  return { userId: member.is_bot ? room.host_user_id : member.user_id, botId: member.is_bot ? member.user_id : null };
+}
 
 export function relayDrawers(room: Room, members: Member[]) {
   return members.filter(m => m.user_id !== room.guesser_user_id);
@@ -38,6 +51,7 @@ export async function nextRelay(tx: TransactionSql, room: Room, members: Member[
     room.expires_at = String(Date.now() + RESULT_LIFETIME);
     await tx`UPDATE game_rooms SET status='finished',phase_ends_at=NULL,expires_at=${room.expires_at} WHERE id=${room.id}`;
     await tx`UPDATE game_members SET ready=false WHERE room_id=${room.id}`;
+    if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false WHERE room_id=${room.id}`;
   } else {
     room.turn_index = next; room.phase_ends_at = String(Date.now() + ends);
     await tx`UPDATE game_rooms SET turn_index=${next},phase_ends_at=${room.phase_ends_at} WHERE id=${room.id}`;
@@ -121,6 +135,7 @@ export async function advance(tx: TransactionSql, room: Room, members: Member[])
     room.expires_at = String(now + RESULT_LIFETIME);
     await tx`UPDATE game_rooms SET status='finished',winner=${room.winner},phase_ends_at=NULL,expires_at=${room.expires_at} WHERE id=${room.id}`;
     await tx`UPDATE game_members SET ready=false WHERE room_id=${room.id}`;
+    if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false WHERE room_id=${room.id}`;
   }
   if (room.status === "relay" && Number(room.phase_ends_at) <= now) {
     const index = room.turn_index;
@@ -128,8 +143,11 @@ export async function advance(tx: TransactionSql, room: Room, members: Member[])
     const kind = index < members.length - 1 ? "drawing" : "guess";
     const [previous] = kind === "drawing" ? await tx<RelayEntry[]>`SELECT drawing,drawing_aspect FROM relay_entries
       WHERE room_id=${room.id} AND kind='drawing' AND turn_index<${index} ORDER BY turn_index DESC LIMIT 1` : [];
-    if (current) await tx`INSERT INTO relay_entries(room_id,turn_index,user_id,kind,drawing,drawing_aspect,created_at)
-      VALUES (${room.id},${index},${current.user_id},${kind},${kind === "drawing" ? previous?.drawing ?? null : null},${previous?.drawing_aspect ?? 500 / 340},${now}) ON CONFLICT DO NOTHING`;
+    if (current) {
+      const actor = entryActor(room, current);
+      await tx`INSERT INTO relay_entries(room_id,turn_index,user_id,bot_id,kind,drawing,drawing_aspect,created_at)
+        VALUES (${room.id},${index},${actor.userId},${actor.botId},${kind},${kind === "drawing" ? previous?.drawing ?? null : null},${previous?.drawing_aspect ?? 500 / 340},${now}) ON CONFLICT DO NOTHING`;
+    }
     await nextRelay(tx, room, members);
   }
 }

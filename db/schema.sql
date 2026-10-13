@@ -143,3 +143,19 @@ ALTER TABLE game_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relay_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_notifications ADD COLUMN IF NOT EXISTS room_id TEXT REFERENCES game_rooms(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS app_notifications_room_invite_idx ON app_notifications(room_id,recipient_id) WHERE kind='room_invite';
+
+-- Solo tests use the same game rooms and channels, but bot seats have no auth user.
+ALTER TABLE game_rooms ADD COLUMN IF NOT EXISTS test_mode BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS room_test_bots (
+  room_id TEXT NOT NULL REFERENCES game_rooms(id) ON DELETE CASCADE,
+  bot_id UUID NOT NULL DEFAULT gen_random_uuid(),
+  nickname TEXT NOT NULL,
+  ready BOOLEAN NOT NULL DEFAULT FALSE,
+  drawing TEXT,
+  drawing_aspect DOUBLE PRECISION NOT NULL DEFAULT 1.4705882352941178,
+  vote_for UUID,
+  joined_at BIGINT NOT NULL,
+  PRIMARY KEY(room_id,bot_id)
+);
+ALTER TABLE relay_entries ADD COLUMN IF NOT EXISTS bot_id UUID;
+ALTER TABLE room_test_bots ENABLE ROW LEVEL SECURITY;

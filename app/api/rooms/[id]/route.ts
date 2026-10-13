@@ -1,11 +1,10 @@
 import { randomInt } from "node:crypto";
-import type { TransactionSql } from "postgres";
 import { currentUser } from "@/lib/current-user";
 import { currentRoomUserId } from "@/lib/current-room-user";
 import { safeStrokes } from "@/lib/game";
 import { ensureProfile } from "@/lib/social";
 import { socialApiError } from "@/lib/social-api-error";
-import { advance, chooseWords, DRAW_TIME, isFriend, nextRelay, RELAY_TIME, relayDrawingAllowed, relayTurn, ROOM_LIFETIME, roomDb, roomError, validRoomId, type Member, type RelayEntry, type Room } from "@/lib/rooms";
+import { advance, chooseWords, DRAW_TIME, isFriend, nextRelay, RELAY_TIME, relayDrawingAllowed, relayTurn, ROOM_LIFETIME, roomDb, roomError, roomMembers, validRoomId, type RelayEntry, type Room } from "@/lib/rooms";
 import { guessText } from "@/lib/rooms";
 import { roomResponse } from "@/lib/room-state";
 
@@ -13,12 +12,6 @@ export const runtime = "nodejs";
 export const preferredRegion = "icn1";
 const headers = { "Cache-Control": "no-store" };
 type Ctx = { params: Promise<{ id: string }> };
-
-async function membersFor(tx: TransactionSql, id: string) {
-  return tx<Member[]>`SELECT user_id,nickname,ready,drawing,drawing_aspect,vote_for,joined_at::text
-    FROM game_members WHERE room_id=${id} ORDER BY joined_at,user_id`;
-}
-
 
 export async function GET(_request: Request, { params }: Ctx) {
   try {
@@ -50,12 +43,13 @@ export async function POST(request: Request, { params }: Ctx) {
     const profile = action === "join" ? existingProfile ?? await currentUser().then(user => user ? ensureProfile(user) : null) : null;
     const authDoneAt = performance.now();
     const outcome = await sql.begin(async tx => {
-      const [room] = await tx<Room[]>`SELECT id,host_user_id,title,game_type,visibility,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
+      const [room] = await tx<Room[]>`SELECT id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
         phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id} FOR UPDATE`;
       if (!room || Number(room.expires_at) <= Date.now()) return { error: "방이 없거나 이용 시간이 지났어요.", status: 404 };
+      if (room.test_mode && room.host_user_id !== userId) return { error: "테스트방은 만든 사람만 이용할 수 있어요.", status: 403 };
       if (room.visibility === "friends" && room.host_user_id !== userId && !await isFriend(tx, room.host_user_id, userId))
         return { error: "친구에게만 공개된 방이에요.", status: 403 };
-      const members = await membersFor(tx, id);
+      const members = await roomMembers(tx, id);
       const beforeAdvance = room.status;
       await advance(tx, room, members);
       if (beforeAdvance !== room.status && room.status === "finished") members.forEach(member => { member.ready = false; });
@@ -91,6 +85,7 @@ export async function POST(request: Request, { params }: Ctx) {
         // Keep the last guesser for round-robin assignment; clear only this round's data.
         await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
         await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
+        if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
         await tx`UPDATE game_rooms SET status='waiting',seed_word=${seed},odd_word=${room.game_type === "mafia" ? odd : null},
           odd_user_id=NULL,winner=NULL,phase_ends_at=NULL,turn_index=0,expires_at=${Date.now() + ROOM_LIFETIME} WHERE id=${id}`;
         return { ok: true };
@@ -108,6 +103,7 @@ export async function POST(request: Request, { params }: Ctx) {
         if (room.status === "finished") {
           await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
           await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
+          if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
         }
         const ends = Date.now() + (room.game_type === "mafia" ? DRAW_TIME : RELAY_TIME);
         await tx`UPDATE game_rooms SET status=${nextStatus},seed_word=${newSeed},odd_word=${room.game_type === "mafia" ? newOdd : null},

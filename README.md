@@ -2,7 +2,14 @@
 
 ## 회원 게임방 (2026-10-13)
 
-**배포 전에** 기존 Supabase DB의 SQL Editor에서 `db/migrations/20261013_member_rooms.sql`, `db/migrations/20261013_room_realtime.sql`, **`db/migrations/20261013_relay_shared_canvas.sql`**, **`db/migrations/20261013_room_live_upgrade.sql`** 순서로 실행하세요. 앞의 세 파일을 이미 실행했다면 마지막 파일만 실행하면 됩니다. 먼저 기존 친구 기능에 필요한 `db/migrations/20261008_friends_notifications.sql`이 적용되어 있어야 합니다. 신규 DB라면 최신 `db/schema.sql`을 실행한 뒤 `20261013_room_realtime.sql`, `20261013_relay_shared_canvas.sql`, `20261013_room_live_upgrade.sql`을 순서대로 실행합니다. 기존 익명 마피아 게임의 테이블이 없어도 이번 기능은 설치할 수 있습니다. 로그인·친구 관계와 방·게임 데이터는 서버의 `DATABASE_URL`에서만 조회합니다. Realtime에는 기존 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 사용하고, 서버 DB 비밀번호나 secret key를 클라이언트에 넣지 않습니다.
+### 실제 방에서 혼자 봇 테스트
+
+`/rooms`에서 방을 만들 때 **혼자 실전 테스트하기**를 켜세요. 방은 본인만 볼 수 있고, 기존 일반 방 두 개 제한과 별도로 종류별 최대 두 개까지 생성됩니다. 대기실에서 봇 두 명을 추가하고 **봇 모두 준비** 및 본인의 **준비 완료**를 누른 다음 시작합니다. 마피아는 본인의 그림을 먼저 제출하면 봇의 선이 비공개 Realtime 채널로 순서대로 들어오며, 본인이 투표하면 봇 투표가 이어집니다. 이어맞추기는 봇 차례에 실제 채널로 그림을 전송하고, 봇 정답자가 되면 마지막에 정답을 제출합니다. 결과 화면에서 봇을 다시 준비시키고 다음 판을 시작할 수 있습니다. 테스트방은 외부 목록에서 숨겨지며 방 삭제 또는 만료 시 봇 그림·결과도 함께 지워집니다.
+
+화면의 **받은 봇 그림 이벤트** 숫자로 서버→브라우저 실시간 전달 여부를 확인하세요. 채널 연결 오류나 이벤트 0개가 계속되면 `20261013_room_bot_test.sql`의 정책 적용 및 Supabase Realtime을 점검합니다. **봇은 서버에서 그림을 송신**하므로 이것만으로 사람 두 명의 서로 다른 브라우저가 그리는 **클라이언트→클라이언트 권한·연결**까지 검증하지는 못합니다. 최종 공개 전 서로 다른 계정/기기에서도 실제 그림을 그려 선이 즉시 보이는지 확인하세요. 기존 `/rooms/test`, `/rooms/relay-test`는 DB 없는 빠른 규칙 미리보기입니다.
+
+
+**배포 전에** 기존 Supabase DB의 SQL Editor에서 `db/migrations/20261013_member_rooms.sql`, `db/migrations/20261013_room_realtime.sql`, **`db/migrations/20261013_relay_shared_canvas.sql`**, **`db/migrations/20261013_room_live_upgrade.sql`**, **`db/migrations/20261013_room_bot_test.sql`** 순서로 실행하세요. 앞의 네 파일을 이미 실행했다면 마지막 파일만 실행하면 됩니다. 먼저 기존 친구 기능에 필요한 `db/migrations/20261008_friends_notifications.sql`이 적용되어 있어야 합니다. 신규 DB라면 최신 `db/schema.sql`을 실행한 뒤 `20261013_room_realtime.sql`, `20261013_relay_shared_canvas.sql`, `20261013_room_live_upgrade.sql`, `20261013_room_bot_test.sql`을 순서대로 실행합니다. 기존 익명 마피아 게임의 테이블이 없어도 이번 기능은 설치할 수 있습니다. 로그인·친구 관계와 방·게임 데이터는 서버의 `DATABASE_URL`에서만 조회합니다. Realtime에는 기존 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 사용하고, 서버 DB 비밀번호나 secret key를 클라이언트에 넣지 않습니다.
 
 - 홈의 **지금 열린 방**에서 전체방·친구방·내 방을 봅니다. 대기 중인 전체방은 누구나 목록에서 볼 수 있고, 참여와 플레이는 로그인 회원에게만 허용합니다. 친구방은 방장과 수락된 친구에게만 보입니다. 방 주소를 알아도 친구 여부를 다시 검사합니다.
 - `/rooms`에서 로그인 회원이 방 이름, **그림 마피아(기본)/그림 이어맞추기**, **전체방/친구방**을 선택해 생성합니다. 한 계정은 진행 중인 방을 **게임 종류별 최대 두 개** 만들 수 있습니다. 한 방에는 3~8명이 참여하고 모두 **준비 완료**를 누른 뒤 방장이 시작합니다. 방장은 대기실에서 친구에게 초대 알림을 보낼 수 있습니다. 방장은 직접 방을 닫고, 다른 회원은 시작 전 방에서 나갈 수 있습니다.

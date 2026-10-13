@@ -16,10 +16,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (typeof friendId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(friendId) || friendId === userId) return roomError("초대할 친구를 선택해 주세요.");
     const sql = roomDb();
     const outcome = await sql.begin(async tx => {
-      const [room] = await tx<{ host_user_id: string; status: string; expires_at: string }[]>`SELECT host_user_id,status,expires_at::text
+      const [room] = await tx<{ host_user_id: string; status: string; test_mode: boolean; expires_at: string }[]>`SELECT host_user_id,status,test_mode,expires_at::text
         FROM game_rooms WHERE id=${id} FOR UPDATE`;
       if (!room || Number(room.expires_at) <= Date.now()) return "not-found";
       if (room.host_user_id !== userId) return "not-host";
+      if (room.test_mode) return "test-room";
       if (room.status !== "waiting") return "started";
       const [low, high] = friendPair(userId, friendId);
       const friend = await tx`SELECT 1 FROM friendships WHERE user_low=${low} AND user_high=${high} AND status='accepted' LIMIT 1`;
@@ -34,6 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     if (outcome === "not-found") return roomError("방을 찾을 수 없어요.", 404);
     if (outcome === "not-host") return roomError("방장만 친구를 초대할 수 있어요.", 403);
+    if (outcome === "test-room") return roomError("혼자 테스트하는 방에는 친구를 초대할 수 없어요.", 403);
     if (outcome === "started") return roomError("시작 전 대기실에서 친구를 초대해 주세요.", 409);
     if (outcome === "not-friend") return roomError("친구로 등록한 사람만 초대할 수 있어요.", 403);
     if (outcome === "joined") return roomError("이미 방에 들어온 친구예요.", 409);
