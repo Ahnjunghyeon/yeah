@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Eye, LockKeyhole, Paintbrush, UsersRound } from "lucide-react";
+import { Eye, LockKeyhole } from "lucide-react";
+import { GameIcon } from "@/components/game-icon";
 
 export function RoomCreate() {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [gameType, setGameType] = useState<"mafia" | "relay">("relay");
+  const [gameType, setGameType] = useState<"mafia" | "relay">("mafia");
   const [visibility, setVisibility] = useState<"public" | "friends">("public");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -22,12 +23,12 @@ export function RoomCreate() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "방을 만들지 못했어요."); setBusy(false); }
   }
 
-  return <form className="clay-surface mafia-create room-create" onSubmit={submit}>
+  return <><section className="clay-surface mafia-intro"><span className="mafia-mark game-mark"><GameIcon name={gameType} size={60} /></span><div><h1>방만들기</h1><p>그림 마피아나 그림 이어맞추기 중 하나를 골라 주세요. 공개방은 모든 회원에게, 친구방은 연결된 친구에게만 보여요.</p></div></section><form className="clay-surface mafia-create room-create" onSubmit={submit}>
     <label htmlFor="room-title">방 이름</label>
     <input id="room-title" maxLength={30} minLength={2} required value={title} onChange={e => setTitle(e.target.value)} placeholder="예: 오늘 그림 센스 대결" />
     <fieldset><legend>게임 고르기</legend><div className="room-choice-grid">
-      <label className={`room-choice ${gameType === "relay" ? "selected" : ""}`}><input type="radio" name="gameType" value="relay" checked={gameType === "relay"} onChange={() => setGameType("relay")} /><Paintbrush size={21} /><strong>그림 이어맞추기</strong><small>그림과 추측을 번갈아 이어가요</small></label>
-      <label className={`room-choice ${gameType === "mafia" ? "selected" : ""}`}><input type="radio" name="gameType" value="mafia" checked={gameType === "mafia"} onChange={() => setGameType("mafia")} /><UsersRound size={21} /><strong>그림 마피아</strong><small>다른 단어를 받은 한 명을 찾아요</small></label>
+      <label className={`room-choice ${gameType === "mafia" ? "selected" : ""}`}><input type="radio" name="gameType" value="mafia" checked={gameType === "mafia"} onChange={() => setGameType("mafia")} /><GameIcon name="mafia" size={36} /><strong>그림 마피아</strong><small>다른 단어를 받은 한 명을 찾아요</small></label>
+      <label className={`room-choice ${gameType === "relay" ? "selected" : ""}`}><input type="radio" name="gameType" value="relay" checked={gameType === "relay"} onChange={() => setGameType("relay")} /><GameIcon name="relay" size={36} /><strong>그림 이어맞추기</strong><small>한 그림을 차례로 완성하고 마지막 친구가 맞혀요</small></label>
     </div></fieldset>
     <fieldset><legend>누가 볼 수 있나요?</legend><div className="room-choice-grid">
       <label className={`room-choice ${visibility === "public" ? "selected" : ""}`}><input type="radio" name="visibility" value="public" checked={visibility === "public"} onChange={() => setVisibility("public")} /><Eye size={20} /><strong>전체방</strong><small>모든 로그인 회원이 목록에서 찾아요</small></label>
@@ -35,5 +36,5 @@ export function RoomCreate() {
     </div></fieldset>
     <button className="clay-primary" disabled={busy} type="submit">{busy ? "방 만드는 중…" : "방 만들기"}</button>
     {error && <p className="mafia-error" role="alert">{error}</p>}
-  </form>;
+  </form></>;
 }

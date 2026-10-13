@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bookmark, Check, Copy, ExternalLink, Pencil, RotateCcw, Send, Share2, Type } from "lucide-react";
+import { ArrowRight, Bookmark, Check, Copy, ExternalLink, RotateCcw, Send, Share2 } from "lucide-react";
+import { GameIcon } from "@/components/game-icon";
 import { PhotoGlassSegmented } from "@/components/photo-glass-segmented";
 import { DrawingBoard } from "@/components/drawing-board";
 import { SendToFriend } from "@/components/send-to-friend";
@@ -111,7 +112,7 @@ export default function CreateChallenge({ initialType, defaultCreator }: { initi
         <div className="hero"><h1>내 문제,<br /><span className="title-accent">맞힐 수 있겠어?</span></h1></div>
         <div className="steps"><div><span>01</span>문제 만들기</div><i /><div><span>02</span>링크 보내기</div><i /><div><span>03</span>친구가 맞히기</div></div>
         <form id="challenge-editor" role="tabpanel" aria-labelledby={`game-tab-${type === "drawing" ? 1 : 0}`} onSubmit={create} className={`clay-card form-card ${type === "drawing" ? "drawing-mode" : "word-mode"}`}>
-          <div className="card-heading"><span className="heading-icon">{type === "word" ? <Type size={22} /> : <Pencil size={22} />}</span><div><div className="step-label">STEP 01 · {type === "word" ? "단어 맞히기" : "그림 맞히기"}</div><h2>{type === "word" ? "어떤 단어를 맞힐까요?" : "친구에게 그림으로 힌트를 주세요"}</h2></div></div>
+          <div className="card-heading"><span className="heading-icon game-heading-icon"><GameIcon name={type} size={52} /></span><div><div className="step-label">STEP 01 · {type === "word" ? "단어 맞히기" : "그림 맞히기"}</div><h2>{type === "word" ? "어떤 단어를 맞힐까요?" : "친구에게 그림으로 힌트를 주세요"}</h2></div></div>
           {type === "word" && <div className="example-option"><button type="button" className="example-toggle" aria-expanded={exampleOpen} onClick={() => setExampleOpen(open => !open)}>예시로 채워보기</button>{exampleOpen && <div className="example-choices"><span>예시를 선택하면 주제·정답·힌트가 채워져요.</span><button type="button" onClick={() => { setTopic("내가 좋아하는 간식"); setAnswer("솜사탕"); setHint("달콤하고 폭신해요"); setExampleOpen(false); }}>솜사탕 예시 선택</button></div>}</div>}
           {type === "drawing" && <div className="form-section"><label className="field-label">그림 <span className="required">필수</span></label><p className="field-help">전체 화면에서 그려 주세요. 친구에게는 그림만 보여요.</p><DrawingBoard strokes={drawing} onChange={setDrawing} aspect={drawingAspect} onAspectChange={setDrawingAspect} /></div>}
           <div className="form-section"><label htmlFor="topic" className="field-label">주제 <span className={type === "word" ? "required" : "optional"}>{type === "word" ? "필수" : "선택"}</span></label><input id="topic" className="clay-input" maxLength={60} value={topic} onChange={e => setTopic(e.target.value)} placeholder="친구에게 보여줄 주제를 적어 주세요" required={type === "word"} /><p className="field-help">친구가 문제를 열면 가장 먼저 볼 수 있어요. 정답은 적지 마세요.</p></div>

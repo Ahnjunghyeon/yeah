@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import type { TransactionSql } from "postgres";
-import { db, jsonError, randomToken } from "@/lib/game";
+import { db, jsonError, normalizeAnswer, randomToken, safeStrokes, type Stroke } from "@/lib/game";
 import { friendPair } from "@/lib/social";
 
 export const roomDb = db;
@@ -10,13 +10,61 @@ export const ROOM_LIFETIME = 24 * 60 * 60 * 1000;
 export const DRAW_TIME = 90_000;
 export const VOTE_TIME = 90_000;
 export const RELAY_TIME = 90_000;
+export const RELAY_GUESS_TIME = 60_000;
+export const RELAY_STROKES_PER_PERSON = 12;
 export const validRoomId = (id: string) => /^[0-9a-f]{18}$/.test(id);
 
 export type RoomType = "mafia" | "relay";
 export type RoomStatus = "waiting" | "drawing" | "voting" | "relay" | "finished";
-export type Room = { id: string; host_user_id: string; title: string; game_type: RoomType; visibility: "public" | "friends"; status: RoomStatus; seed_word: string; odd_word: string | null; odd_user_id: string | null; winner: "players" | "mafia" | null; phase_ends_at: string | null; turn_index: number; expires_at: string; created_at: string };
+export type Room = { id: string; host_user_id: string; title: string; game_type: RoomType; visibility: "public" | "friends"; status: RoomStatus; seed_word: string; odd_word: string | null; odd_user_id: string | null; guesser_user_id: string | null; winner: "players" | "mafia" | null; phase_ends_at: string | null; turn_index: number; expires_at: string; created_at: string };
 export type Member = { user_id: string; nickname: string; ready: boolean; drawing: string | null; drawing_aspect: number; vote_for: string | null; joined_at: string };
 export type RelayEntry = { turn_index: number; user_id: string; kind: "drawing" | "guess"; word: string | null; drawing: string | null; drawing_aspect: number };
+
+export function relayDrawers(room: Room, members: Member[]) {
+  return members.filter(m => m.user_id !== room.guesser_user_id);
+}
+
+export function relayTurn(room: Room, members: Member[]) {
+  const drawers = relayDrawers(room, members);
+  return room.turn_index < drawers.length ? drawers[room.turn_index] : members.find(m => m.user_id === room.guesser_user_id);
+}
+
+export async function nextRelay(tx: TransactionSql, room: Room, members: Member[]) {
+  const next = room.turn_index + 1;
+  const ends = next >= members.length - 1 ? RELAY_GUESS_TIME : RELAY_TIME;
+  if (next >= members.length) {
+    room.status = "finished"; room.phase_ends_at = null;
+    await tx`UPDATE game_rooms SET status='finished',phase_ends_at=NULL WHERE id=${room.id}`;
+  } else {
+    room.turn_index = next; room.phase_ends_at = String(Date.now() + ends);
+    await tx`UPDATE game_rooms SET turn_index=${next},phase_ends_at=${room.phase_ends_at} WHERE id=${room.id}`;
+  }
+}
+
+export function relayResult(room: Room, members: Member[], entries: RelayEntry[]) {
+  const drawers = relayDrawers(room, members);
+  const guess = entries.find(e => e.kind === "guess" && e.user_id === room.guesser_user_id)?.word ?? "";
+  const correct = !!guess && normalizeAnswer(guess) === normalizeAnswer(room.seed_word);
+  const scores = members.map(member => {
+    if (!correct) return { userId: member.user_id, points: 0 };
+    if (member.user_id === room.guesser_user_id) return { userId: member.user_id, points: 100 };
+    const position = drawers.findIndex(m => m.user_id === member.user_id);
+    const entry = entries.find(e => e.kind === "drawing" && e.user_id === member.user_id);
+    const previous = entries.filter(e => e.kind === "drawing" && e.turn_index < (entry?.turn_index ?? 0)).at(-1);
+    const beforeCount = previous?.drawing ? (safeStrokes(JSON.parse(previous.drawing)) ?? []).length : 0;
+    const ownCount = entry?.drawing ? (safeStrokes(JSON.parse(entry.drawing)) ?? []).length : 0;
+    return { userId: member.user_id, points: ownCount > beforeCount ? Math.floor(100 / drawers.length) + (position < 100 % drawers.length ? 1 : 0) : 0 };
+  });
+  return { guess, correct, scores };
+}
+
+export function relayDrawingAllowed(previous: Stroke[], next: Stroke[], drawers: number) {
+  const added = next.slice(previous.length);
+  const max = Math.min(RELAY_STROKES_PER_PERSON, Math.floor(100 / Math.max(1, drawers)));
+  return added.length > 0 && added.length <= max && next.length <= 100
+    && JSON.stringify(next.slice(0, previous.length)) === JSON.stringify(previous)
+    && added.reduce((sum, stroke) => sum + stroke.points.length, 0) <= 350;
+}
 
 const WORD_PAIRS = [
   ["고양이", "호랑이"], ["강아지", "늑대"], ["사과", "토마토"], ["햄버거", "샌드위치"],
@@ -71,17 +119,12 @@ export async function advance(tx: TransactionSql, room: Room, members: Member[])
   }
   if (room.status === "relay" && Number(room.phase_ends_at) <= now) {
     const index = room.turn_index;
-    const current = members[index];
-    if (current) await tx`INSERT INTO relay_entries(room_id,turn_index,user_id,kind,created_at)
-      VALUES (${room.id},${index},${current.user_id},${index % 2 === 0 ? "drawing" : "guess"},${now}) ON CONFLICT DO NOTHING`;
-    if (index + 1 >= members.length) {
-      room.status = "finished";
-      room.phase_ends_at = null;
-      await tx`UPDATE game_rooms SET status='finished',phase_ends_at=NULL WHERE id=${room.id}`;
-    } else {
-      room.turn_index = index + 1;
-      room.phase_ends_at = String(now + RELAY_TIME);
-      await tx`UPDATE game_rooms SET turn_index=${index + 1},phase_ends_at=${now + RELAY_TIME} WHERE id=${room.id}`;
-    }
+    const current = relayTurn(room, members);
+    const kind = index < members.length - 1 ? "drawing" : "guess";
+    const [previous] = kind === "drawing" ? await tx<RelayEntry[]>`SELECT drawing,drawing_aspect FROM relay_entries
+      WHERE room_id=${room.id} AND kind='drawing' AND turn_index<${index} ORDER BY turn_index DESC LIMIT 1` : [];
+    if (current) await tx`INSERT INTO relay_entries(room_id,turn_index,user_id,kind,drawing,drawing_aspect,created_at)
+      VALUES (${room.id},${index},${current.user_id},${kind},${kind === "drawing" ? previous?.drawing ?? null : null},${previous?.drawing_aspect ?? 500 / 340},${now}) ON CONFLICT DO NOTHING`;
+    await nextRelay(tx, room, members);
   }
 }

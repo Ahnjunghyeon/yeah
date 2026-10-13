@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS game_rooms (
   seed_word TEXT NOT NULL,
   odd_word TEXT,
   odd_user_id UUID,
+  guesser_user_id UUID,
   winner TEXT CHECK(winner IN ('players','mafia')),
   phase_ends_at BIGINT,
   turn_index INTEGER NOT NULL DEFAULT 0,
