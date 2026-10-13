@@ -1,0 +1,87 @@
+import type { TransactionSql } from "postgres";
+import { safeStrokes } from "@/lib/game";
+import { friendPair } from "@/lib/social";
+import { advance, relayDrawers, relayResult, relayTurn, roomDb, roomError, type Member, type RelayEntry, type Room } from "@/lib/rooms";
+
+const headers = { "Cache-Control": "no-store" };
+
+async function membersFor(tx: TransactionSql, id: string) {
+  return tx<Member[]>`SELECT user_id,nickname,ready,drawing,drawing_aspect,vote_for,joined_at::text
+    FROM game_members WHERE room_id=${id} ORDER BY joined_at,user_id`;
+}
+
+export async function roomResponse(id: string, userId: string) {
+    const sql = roomDb();
+    let [room] = await sql<Room[]>`SELECT id,host_user_id,title,game_type,visibility,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
+      phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id}`;
+    if (!room || Number(room.expires_at) <= Date.now()) return roomError("방이 없거나 이용 시간이 지났어요.", 404);
+    if (room.visibility === "friends" && room.host_user_id !== userId) {
+      const [low, high] = friendPair(room.host_user_id, userId);
+      const accepted = await sql`SELECT 1 FROM friendships WHERE user_low=${low} AND user_high=${high} AND status='accepted' LIMIT 1`;
+      if (!accepted.length) return roomError("친구에게만 공개된 방이에요.", 403);
+    }
+    if ((room.status === "drawing" || room.status === "voting" || room.status === "relay") && Number(room.phase_ends_at) <= Date.now()) {
+      await sql.begin(async tx => {
+        const [locked] = await tx<Room[]>`SELECT id,host_user_id,title,game_type,visibility,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
+          phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id} FOR UPDATE`;
+        if (locked && locked.status !== "finished") await advance(tx, locked, await membersFor(tx, id));
+      });
+      [room] = await sql<Room[]>`SELECT id,host_user_id,title,game_type,visibility,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
+        phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id}`;
+      if (!room) return roomError("방을 찾을 수 없어요.", 404);
+    }
+    const members = await sql<(Member & { profile_image: string | null })[]>`SELECT m.user_id,m.nickname,m.ready,m.drawing,m.drawing_aspect,m.vote_for,m.joined_at::text,p.profile_image
+      FROM game_members m LEFT JOIN user_profiles p ON p.user_id=m.user_id WHERE m.room_id=${id} ORDER BY m.joined_at,m.user_id`;
+    const me = members.find(m => m.user_id === userId);
+    if (!me && room.status !== "waiting") return roomError("이미 시작한 방이에요.", 403);
+    const showDrawings = room.status === "voting" || room.status === "finished";
+    const entries = room.game_type === "relay" && me && room.status === "finished"
+      ? await sql<RelayEntry[]>`SELECT turn_index,user_id,kind,word,drawing,drawing_aspect FROM relay_entries WHERE room_id=${id} ORDER BY turn_index`
+      : room.game_type === "relay" && me && room.status === "relay"
+        ? await sql<RelayEntry[]>`SELECT turn_index,user_id,kind,word,drawing,drawing_aspect FROM relay_entries WHERE room_id=${id} AND kind='drawing' ORDER BY turn_index DESC LIMIT 1`
+        : [];
+    const drawers = relayDrawers(room, members);
+    const turnMember = room.status === "relay" ? relayTurn(room, members) : null;
+    const activeTurn = room.status === "relay" && turnMember?.user_id === userId;
+    const previousDrawing = [...entries].reverse().find(e => e.kind === "drawing" && e.drawing);
+    const drawingTurn = room.status === "relay" && room.turn_index < drawers.length;
+    const canSeeRelayDrawing = !!me && (room.status === "finished" || userId !== room.guesser_user_id || !drawingTurn && activeTurn);
+    const sharedDrawing = canSeeRelayDrawing && previousDrawing?.drawing ? safeStrokes(JSON.parse(previousDrawing.drawing)) : null;
+    const final = room.status === "finished" && room.game_type === "relay" && room.guesser_user_id ? relayResult(room, members, entries) : null;
+    return Response.json({
+      id, title: room.title, gameType: room.game_type, visibility: room.visibility, status: room.status,
+      phaseEndsAt: room.phase_ends_at ? Number(room.phase_ends_at) : null, turnIndex: room.turn_index,
+      memberCount: members.length, turnName: turnMember?.nickname ?? null,
+      winner: room.status === "finished" ? room.winner : null,
+      oddUserId: room.status === "finished" ? room.odd_user_id : null,
+      commonWord: room.status === "finished" ? room.seed_word : null,
+      oddWord: room.status === "finished" ? room.odd_word : null,
+      me: me ? { id: userId, nickname: me.nickname, ready: me.ready, isHost: room.host_user_id === userId,
+        submitted: me.drawing !== null, voted: me.vote_for !== null,
+        myDrawing: room.status === "drawing" && me.drawing ? JSON.parse(me.drawing) : null,
+        myDrawingAspect: room.status === "drawing" && me.drawing ? me.drawing_aspect : null,
+        word: room.game_type === "mafia" && (room.status === "drawing" || room.status === "voting") ? (userId === room.odd_user_id ? room.odd_word : room.seed_word) : null } : null,
+      canJoin: room.status === "waiting" && !me && members.length < 8,
+      members: members.map(m => ({ id: m.user_id, nickname: m.nickname, profileImage: m.profile_image?.startsWith("https://") ? m.profile_image : null, isHost: m.user_id === room.host_user_id, ready: m.ready, submitted: m.drawing !== null, voted: m.vote_for !== null,
+        drawing: showDrawings && m.drawing ? JSON.parse(m.drawing) : null,
+        drawingAspect: showDrawings ? m.drawing_aspect : null, voteFor: room.status === "finished" ? m.vote_for : null })),
+      relay: room.game_type === "relay" ? {
+        currentKind: room.status === "relay" ? (drawingTurn ? "drawing" : "guess") : null,
+        myTurn: activeTurn,
+        isGuesser: !!me && userId === room.guesser_user_id,
+        guesserId: room.status === "waiting" ? null : room.guesser_user_id,
+        drawerCount: drawers.length,
+        strokeLimit: Math.min(12, Math.floor(100 / Math.max(1, drawers.length))),
+        currentDrawerId: drawingTurn ? turnMember?.user_id ?? null : null,
+        promptWord: room.status === "relay" && me && userId !== room.guesser_user_id ? room.seed_word : null,
+        sharedDrawing: canSeeRelayDrawing ? sharedDrawing ?? [] : null,
+        promptDrawing: activeTurn && !drawingTurn ? sharedDrawing ?? [] : null,
+        promptAspect: canSeeRelayDrawing ? previousDrawing?.drawing_aspect ?? 500 / 340 : null,
+        seedWord: room.status === "finished" ? room.seed_word : null,
+        final: final ? { guess: final.guess, correct: final.correct, scores: final.scores } : null,
+        entries: room.status === "finished" ? entries.map(e => ({ turnIndex: e.turn_index, userId: e.user_id, kind: e.kind,
+          word: e.word, drawing: e.drawing ? JSON.parse(e.drawing) : null, drawingAspect: e.drawing_aspect })) : null,
+      } : null,
+    }, { headers });
+}
+

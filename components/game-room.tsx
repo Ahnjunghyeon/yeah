@@ -24,7 +24,7 @@ function validStroke(value: unknown): value is Stroke {
     && (!s.pressures || (Array.isArray(s.pressures) && s.pressures.length === s.points.length && s.pressures.every(n => Number.isFinite(n) && n >= 0 && n <= 1)));
 }
 type Entry = { turnIndex: number; userId: string; kind: "drawing" | "guess"; word: string | null; drawing: Stroke[] | null; drawingAspect: number };
-type RoomState = {
+export type RoomState = {
   id: string; title: string; gameType: "mafia" | "relay"; visibility: "public" | "friends";
   status: "waiting" | "drawing" | "voting" | "relay" | "finished";
   phaseEndsAt: number | null; turnIndex: number; turnName: string | null; memberCount: number;
@@ -37,29 +37,29 @@ type RoomState = {
     final: { guess: string; correct: boolean; scores: { userId: string; points: number }[] } | null; entries: Entry[] | null } | null;
 };
 
-export function GameRoom({ id }: { id: string }) {
+export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: string; initialRoom?: RoomState | null; initialError?: string }) {
   const router = useRouter();
-  const [room, setRoom] = useState<RoomState | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [room, setRoom] = useState<RoomState | null>(initialRoom);
+  const [loading, setLoading] = useState(!initialRoom && !initialError);
+  const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
-  const [lockedStrokes, setLockedStrokes] = useState(0);
-  const [aspect, setAspect] = useState(500 / 340);
+  const [strokes, setStrokes] = useState<Stroke[]>(() => initialRoom?.gameType === "relay" && initialRoom.status === "relay" && initialRoom.relay?.currentKind === "drawing" ? initialRoom.relay.sharedDrawing ?? [] : []);
+  const [lockedStrokes, setLockedStrokes] = useState(strokes.length);
+  const [aspect, setAspect] = useState(initialRoom?.relay?.promptAspect ?? 500 / 340);
   const [guess, setGuess] = useState("");
   const [target, setTarget] = useState("");
   const [seconds, setSeconds] = useState(0);
   const [liveDrawings, setLiveDrawings] = useState<Record<string, LiveDrawing>>({});
   const [artConnected, setArtConnected] = useState(false);
-  const statusRef = useRef("");
+  const statusRef = useRef(initialRoom?.status ?? "");
   const lastFinishedPoll = useRef(0);
   const lastConnectedPoll = useRef(0);
   const stateConnected = useRef(false);
-  const phaseRef = useRef("");
+  const phaseRef = useRef(initialRoom ? `${initialRoom.status}:${initialRoom.turnIndex}` : "");
   const refreshPending = useRef(false);
   const stateChannel = useRef<RealtimeChannel | null>(null);
   const artChannel = useRef<RealtimeChannel | null>(null);
-  const roomRef = useRef<RoomState | null>(null);
+  const roomRef = useRef<RoomState | null>(initialRoom);
   const strokesRef = useRef(strokes);
   const aspectRef = useRef(aspect);
   const requestSeq = useRef(0);
@@ -67,14 +67,7 @@ export function GameRoom({ id }: { id: string }) {
   useEffect(() => { strokesRef.current = strokes; }, [strokes]);
   useEffect(() => { aspectRef.current = aspect; }, [aspect]);
 
-  const refresh = useCallback(async (quiet = false) => {
-    const sequence = ++requestSeq.current;
-    try {
-      const response = await fetch(`/api/rooms/${id}`, { cache: "no-store" });
-      const payload = await response.json().catch(() => null);
-      if (sequence !== requestSeq.current) return;
-      if (response.status === 404) { setRoom(null); setError(payload?.error || "방이 닫혔어요."); return; }
-      if (!response.ok || !payload?.status) throw new Error(payload?.error || "방 정보를 불러오지 못했어요.");
+  const applyRoom = useCallback((payload: RoomState) => {
       const phase = `${payload.status}:${payload.turnIndex}`;
       if (phase !== phaseRef.current) {
         phaseRef.current = phase;
@@ -87,10 +80,22 @@ export function GameRoom({ id }: { id: string }) {
           void stateChannel.current?.send({ type: "broadcast", event: "snapshot-request", payload: {} }).catch(() => {});
       }
       statusRef.current = payload.status;
-      setRoom(payload as RoomState); setError("");
+      roomRef.current = payload;
+      setRoom(payload); setError("");
+  }, []);
+
+  const refresh = useCallback(async (quiet = false) => {
+    const sequence = ++requestSeq.current;
+    try {
+      const response = await fetch(`/api/rooms/${id}`, { cache: "no-store" });
+      const payload = await response.json().catch(() => null);
+      if (sequence !== requestSeq.current) return;
+      if (response.status === 404) { setRoom(null); setError(payload?.error || "방이 닫혔어요."); return; }
+      if (!response.ok || !payload?.status) throw new Error(payload?.error || "방 정보를 불러오지 못했어요.");
+      applyRoom(payload as RoomState);
     } catch (cause) { if (sequence === requestSeq.current && !quiet) setError(cause instanceof Error ? cause.message : "네트워크 연결을 확인해 주세요."); }
     finally { setLoading(false); }
-  }, [id]);
+  }, [id, applyRoom]);
 
   const refreshSoon = useCallback(() => {
     if (refreshPending.current) return;
@@ -99,7 +104,8 @@ export function GameRoom({ id }: { id: string }) {
   }, [refresh]);
 
   useEffect(() => {
-    const initial = window.setTimeout(() => void refresh(), 0);
+    // The server already loaded this room for the first render. Keep polling as a fallback.
+    const initial = initialRoom || initialError ? null : window.setTimeout(() => void refresh(), 0);
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       // Keep a slow fallback in the result view so a replay works when Realtime is unavailable.
@@ -115,8 +121,8 @@ export function GameRoom({ id }: { id: string }) {
     }, 5000);
     const visible = () => { if (document.visibilityState === "visible") void refresh(true); };
     document.addEventListener("visibilitychange", visible);
-    return () => { window.clearTimeout(initial); window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
-  }, [refresh]);
+    return () => { if (initial !== null) window.clearTimeout(initial); window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
+  }, [refresh, initialRoom, initialError]);
 
   const memberId = room?.me?.id;
   const isDrawing = (room?.gameType === "mafia" && room.status === "drawing")
@@ -243,14 +249,30 @@ export function GameRoom({ id }: { id: string }) {
 
   async function act(action: string, values: Record<string, unknown> = {}) {
     setBusy(true); setError("");
+    const previous = roomRef.current;
+    if (action === "ready" && previous?.status === "waiting" && previous.me && typeof values.ready === "boolean") {
+      const ready = values.ready;
+      const next = { ...previous, me: { ...previous.me, ready }, members: previous.members.map(m => m.id === previous.me!.id ? { ...m, ready } : m) };
+      // Immediate visual feedback; the server still decides whether the change is valid.
+      roomRef.current = next; setRoom(next);
+    }
     try {
       const response = await fetch(`/api/rooms/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...values }) });
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload) throw new Error(payload?.error || "요청을 처리하지 못했어요.");
       void stateChannel.current?.send({ type: "broadcast", event: "changed", payload: {} }).catch(() => {});
       if (payload.left) { router.push("/"); return; }
-      await refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "다시 시도해 주세요."); }
+      if (action === "ready" && typeof payload.ready === "boolean") {
+        // The optimistic state is already on screen; other members receive a state event.
+        ++requestSeq.current;
+      } else if (payload.room?.status) {
+        ++requestSeq.current; // Discard older polling responses from before this action.
+        applyRoom(payload.room as RoomState);
+      } else await refresh();
+    } catch (cause) {
+      if (action === "ready" && previous) { roomRef.current = previous; setRoom(previous); }
+      setError(cause instanceof Error ? cause.message : "다시 시도해 주세요.");
+    }
     finally { setBusy(false); }
   }
 
@@ -272,7 +294,7 @@ export function GameRoom({ id }: { id: string }) {
       <div className="room-seat-grid" aria-label="참가자와 준비 상태">{room.members.map(m => <article key={m.id} className={`room-seat ${m.ready ? "is-ready" : ""}`}><div className="room-seat-avatar">{m.profileImage ? <Image src={m.profileImage} alt="" width={49} height={49} unoptimized referrerPolicy="no-referrer" /> : <span aria-hidden="true">{m.nickname.slice(0, 1)}</span>}</div><div className="room-seat-detail"><strong>{m.nickname}{m.id === me?.id && <em>나</em>}</strong><small>{m.isHost ? "방장" : "참가자"}</small></div><span className={`room-seat-state ${m.ready ? "ready" : ""}`}>{m.ready ? <><Check size={13} /> 준비 완료</> : "준비 전"}</span></article>)}{Array.from({ length: Math.max(0, 3 - room.memberCount) }, (_, i) => <div key={`empty-${i}`} className="room-seat empty"><span className="room-empty-avatar"><UsersRound size={19} /></span><span>친구를 기다리는 중</span></div>)}</div>
       {!me && room.canJoin && <button className="clay-primary mafia-wide" disabled={busy} onClick={() => void act("join")}>이 방에 참여하기</button>}
       {!me && !room.canJoin && <p className="mafia-notice">방이 가득 찼어요. 다른 방을 둘러보세요.</p>}
-      {me && <div className="room-lobby-actions"><button className={me.ready ? "mafia-soft-button" : "clay-primary"} disabled={busy} onClick={() => void act("ready", { ready: !me.ready })}>{me.ready ? "준비 취소" : "준비 완료"}</button>{me.isHost && <button className="clay-primary" disabled={busy || !everyoneReady} onClick={() => void act("start")}>모두 준비했어요 · 시작</button>}</div>}
+      {me && <div className="room-lobby-actions"><button className={me.ready ? "mafia-soft-button" : "clay-primary"} disabled={busy} onClick={() => void act("ready", { ready: !me.ready })}>{me.ready ? "준비 취소" : "준비 완료"}</button>{me.isHost && <button className="clay-primary" disabled={busy || !everyoneReady} onClick={() => void act("start")}>{busy ? "확인 중…" : "모두 준비했어요 · 시작"}</button>}</div>}
       {me?.isHost && !everyoneReady && <p className="mafia-hint">{room.memberCount < 3 ? `친구 ${3 - room.memberCount}명만 더 모이면 시작할 수 있어요.` : "모든 친구가 준비 버튼을 누르기를 기다려요."}</p>}
       {me && <button type="button" className="room-leave" disabled={busy} onClick={() => { if (window.confirm(me.isHost ? "방을 닫으면 모든 참가자가 이 방에서 나가게 됩니다. 닫을까요?" : "방에서 나갈까요?")) void act("leave"); }}><Power size={17} />{me.isHost ? "방 닫기" : "방 나가기"}</button>}
     </section>}
