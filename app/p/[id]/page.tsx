@@ -2,7 +2,8 @@
 
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Lightbulb, Pencil, Share2, Type } from "lucide-react";
+import { ArrowRight, Check, Lightbulb, Share2 } from "lucide-react";
+import { GameIcon } from "@/components/game-icon";
 import { StrokeArt } from "@/components/drawing-board";
 import { KeepButton } from "@/components/keep-button";
 import { DeleteQuestionButton } from "@/components/delete-question-button";
@@ -123,7 +124,7 @@ export default function Play({ params }: { params: Promise<{ id: string }> }) {
         <div className="hero"><h1>{question.creator ? <>{question.creator}님이 낸<br /></> : <>친구가 낸<br /></>}<span className="title-accent">문제, 맞혀봐요.</span></h1><p>{question.type === "word" ? "주제를 보고 떠오르는 답을 적어보세요." : "그림을 보고 떠오르는 답을 적어보세요."}</p></div>
         <KeepButton id={id} />
         <section className="clay-card play-card">
-          <div className="card-heading"><span className={`heading-icon ${question.type === "drawing" ? "drawing-icon" : "word-icon"}`}>{question.type === "word" ? <Type size={22} aria-hidden="true" /> : <Pencil size={22} aria-hidden="true" />}</span><div><div className="step-label">{question.type === "word" ? "단어 맞히기" : "그림 맞히기"}</div><h2>{question.type === "word" ? "무슨 단어일까요?" : "이 그림은 무엇일까요?"}</h2></div></div>
+          <div className="card-heading"><span className="heading-icon game-heading-icon"><GameIcon name={question.type} size={52} /></span><div><div className="step-label">{question.type === "word" ? "단어 맞히기" : "그림 맞히기"}</div><h2>{question.type === "word" ? "무슨 단어일까요?" : "이 그림은 무엇일까요?"}</h2></div></div>
           {question.topic && <div className="topic-card"><span>주제</span><strong>{question.topic}</strong></div>}
           {question.type === "drawing" && question.drawing && <div className="art-frame"><StrokeArt strokes={question.drawing} aspect={question.drawingAspect || 500 / 340} className="play-art" /></div>}
           {question.type === "word" && !question.topic && <div className="word-visual"><span>?</span><small>어떤 단어일까요?</small></div>}

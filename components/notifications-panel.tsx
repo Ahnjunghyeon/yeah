@@ -15,8 +15,9 @@ export function NotificationsPanel() {
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ id: string; offset: number } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const gesture = useRef({ x: 0, y: 0, blockedId: "" });
+  const gesture = useRef({ id: "", pointerId: -1, x: 0, y: 0, startOffset: 0, dragging: false, blockedId: "" });
   const load = useCallback(async () => {
     const response = await fetch("/api/notifications", { cache: "no-store" });
     const value = await readApiResponse<Inbox>(response);
@@ -50,11 +51,40 @@ export function NotificationsPanel() {
   }
   return <section className="clay-surface collection-panel notification-panel"><div className="collection-title"><h2>알림</h2><span>{inbox?.unread ?? 0}개 안 읽음</span></div>
     {!!inbox?.items.length && <div className="notification-toolbar">{!!inbox.unread && <button type="button" className="notification-read-all" onClick={() => void markRead()}><CheckCheck size={16} /> 모두 읽음</button>}<button type="button" className="notification-delete-all" disabled={deleting} onClick={() => void remove()}><Trash2 size={16} /> 전체 삭제</button></div>}
-    {inbox?.items.length ? <ul className="notification-list">{inbox.items.map(item => <li key={item.id} className={`${item.read ? "" : "unread"} ${openId === item.id ? "is-open" : ""}`} onTouchStart={event => { gesture.current.x = event.touches[0].clientX; gesture.current.y = event.touches[0].clientY; gesture.current.blockedId = ""; }} onTouchEnd={event => {
-      const dx = event.changedTouches[0].clientX - gesture.current.x;
-      const dy = event.changedTouches[0].clientY - gesture.current.y;
-      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) { setOpenId(dx < 0 ? item.id : null); gesture.current.blockedId = item.id; }
-    }}><button className="notification-delete-item" type="button" aria-label={`${item.name}님의 알림 삭제`} disabled={deleting} onClick={() => void remove(item.id)}><Trash2 size={18} /><span>삭제</span></button><Link href={destination(item)} className="notification-entry" onClick={event => { if (gesture.current.blockedId === item.id || openId === item.id) { event.preventDefault(); gesture.current.blockedId = ""; setOpenId(null); return; } void markRead(item.id); }}><FriendFace friend={{ id: item.id, name: item.name, image: item.image }} /><span><strong>{description(item)}</strong><small>{new Date(item.createdAt).toLocaleString("ko-KR")}</small></span></Link></li>)}</ul> : <p className="collection-empty">{error ? "소식을 불러오지 못했어요." : inbox ? "아직 새로운 소식이 없어요." : "소식을 불러오는 중이에요."}</p>}
+    {inbox?.items.length ? <ul className="notification-list">{inbox.items.map(item => <li key={item.id} className={`${item.read ? "" : "unread"} ${openId === item.id ? "is-open" : ""}`} onPointerDown={event => {
+      if ((event.target as HTMLElement).closest("button")) return;
+      gesture.current = { id: item.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, startOffset: openId === item.id ? 82 : 0, dragging: false, blockedId: "" };
+    }} onPointerMove={event => {
+      const current = gesture.current;
+      if (current.id !== item.id || current.pointerId !== event.pointerId) return;
+      const dx = event.clientX - current.x;
+      const dy = event.clientY - current.y;
+      if (!current.dragging) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { current.id = ""; return; }
+        if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
+        current.dragging = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      event.preventDefault();
+      setDrag({ id: item.id, offset: Math.min(82, Math.max(0, current.startOffset - dx)) });
+    }} onPointerUp={event => {
+      const current = gesture.current;
+      if (current.id !== item.id || current.pointerId !== event.pointerId) return;
+      if (current.dragging) {
+        const offset = Math.min(82, Math.max(0, current.startOffset - (event.clientX - current.x)));
+        setOpenId(offset >= 42 ? item.id : null);
+        setDrag(null);
+        current.blockedId = item.id;
+        event.preventDefault();
+      }
+      current.id = "";
+    }} onPointerCancel={event => {
+      if (gesture.current.id === item.id && gesture.current.pointerId === event.pointerId) { gesture.current.id = ""; setDrag(null); }
+    }}><button className="notification-delete-item" type="button" aria-label={`${item.name}님의 알림 삭제`} disabled={deleting} onClick={() => void remove(item.id)}><Trash2 size={18} /><span>삭제</span></button><Link href={destination(item)} className="notification-entry" style={drag?.id === item.id ? { transform: `translateX(-${drag.offset}px)`, transition: "none" } : undefined} onClick={event => {
+      if (gesture.current.blockedId === item.id) { event.preventDefault(); gesture.current.blockedId = ""; return; }
+      if (openId === item.id) { event.preventDefault(); setOpenId(null); return; }
+      void markRead(item.id);
+    }}><FriendFace friend={{ id: item.id, name: item.name, image: item.image }} /><span><strong>{description(item)}</strong><small>{new Date(item.createdAt).toLocaleString("ko-KR")}</small></span></Link></li>)}</ul> : <p className="collection-empty">{error ? "소식을 불러오지 못했어요." : inbox ? "아직 새로운 소식이 없어요." : "소식을 불러오는 중이에요."}</p>}
     {error && <p className="social-message" role="alert">{error}</p>}
   </section>;
 }

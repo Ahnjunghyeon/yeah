@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Bookmark, Pencil, Type } from "lucide-react";
+import { ArrowRight, Bookmark } from "lucide-react";
 import { LandingMiniQuiz } from "@/components/landing-mini-quiz";
+import { RoomBrowser } from "@/components/room-browser";
 
 export default function Home() {
   return <div className="app-shell landing-shell home-shell" data-ui-style="clay-pistachio">
@@ -23,22 +24,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="landing-games" aria-labelledby="games-heading">
-        <div className="landing-section-head"><div><h2 id="games-heading">어떻게 놀아볼까요?</h2></div><p>로그인 없이 바로 만들 수 있어요.</p></div>
-        <div className="landing-game-grid">
-          <Link href="/create?type=word" className="clay-surface landing-game-card">
-            <span className="landing-game-icon word-icon"><Type size={23} aria-hidden="true" /></span>
-            <span className="landing-game-copy"><strong>단어 맞히기</strong><small>주제와 힌트로 친구에게 문제 내기</small></span>
-            <ArrowRight className="landing-game-arrow" size={19} aria-hidden="true" />
-          </Link>
-          <Link href="/create?type=drawing" className="clay-surface landing-game-card">
-            <span className="landing-game-icon drawing-icon"><Pencil size={22} aria-hidden="true" /></span>
-            <span className="landing-game-copy"><strong>그림 맞히기</strong><small>직접 그린 그림으로 친구에게 문제 내기</small></span>
-            <ArrowRight className="landing-game-arrow" size={19} aria-hidden="true" />
-          </Link>
-        </div>
-      </section>
-      <p className="landing-footnote">만들기 → 링크 보내기 → 친구가 맞히기. 이렇게 간단해요.</p>
+      <RoomBrowser />
+      <p className="landing-footnote">혼자 문제를 내고 싶다면 위의 문제 만들기를, 함께 놀고 싶다면 열린 방을 골라 보세요.</p>
     </main>
 
   </div>;
