@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BarChart3, Check, Copy } from "lucide-react";
+import { DeleteQuestionButton } from "@/components/delete-question-button";
 
 type Solver = { rank: number; nickname: string; attempts: number; profileImage: string | null };
 type Stats = {
@@ -13,6 +14,7 @@ type Stats = {
   wrongAnswers: { value: string; count: number }[];
   solvers: Solver[];
   hasMore: boolean;
+  canDelete: boolean;
 };
 
 export default function Manage({ params }: { params: Promise<{ id: string }> }) {
@@ -61,6 +63,7 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
   return <div className="app-shell">
     <header className="topbar"><Link href="/" className="brand"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link><span className="topbar-tag">출제자 전용 결과</span></header>
     <main className="main-wrap play-wrap">
+      {stats?.canDelete && <div className="owner-delete"><DeleteQuestionButton id={id} redirectTo="/account" compact /></div>}
       <div className="hero"><h1>아니, 이걸 맞힌<br /><span className="title-accent">사람이 있다고요?</span></h1><p>친구들의 도전 결과를 확인해 보세요.</p></div>
       {loading ? <section className="clay-card state-card">결과를 불러오는 중...</section> : !stats ?
         <section className="clay-card state-card"><h2>결과를 볼 수 없어요</h2><p>{error}</p><Link className="primary-button" href="/create">새 문제 만들기 <ArrowRight size={18} /></Link></section> : <>

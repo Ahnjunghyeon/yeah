@@ -1,0 +1,69 @@
+/* One persistent selection surface; only the surface swells and glides. */
+html[data-ui-style="glass"] .photo-glass-segmented {
+  width:min(252px,calc(100vw - 36px));height:68px;padding:5px;
+  border-radius:999px;border:1px solid rgba(70,61,100,.12);
+  background:rgba(255,255,255,.88);
+  box-shadow:0 10px 28px rgba(65,53,104,.08),inset 0 1px rgba(255,255,255,.96);
+  -webkit-tap-highlight-color:transparent;
+}
+html[data-ui-style="glass"] .photo-glass-segmented::before {
+  inset:0;transform:none;border:0;background:none;box-shadow:none;transition:none;
+}
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging)::before,
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling::before {
+  transform:none;box-shadow:none;
+}
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-lens {
+  z-index:1;left:var(--lens-x);top:4px;width:var(--segment-width);height:calc(100% - 8px);
+  opacity:1;filter:none;transform:translateX(-50%);animation:none;
+  transition:top 220ms ease,height 220ms ease,width 220ms ease,filter 220ms ease;
+}
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-surface {
+  inset:0;overflow:hidden;clip-path:none;border:1px solid rgba(255,255,255,.96);
+  border-radius:999px;background:#eae5ff;
+  box-shadow:inset 0 1px rgba(255,255,255,.95),inset 0 -1px rgba(113,96,187,.07);
+  animation:none;
+  transition:background 200ms ease,box-shadow 220ms ease,border-color 220ms ease;
+}
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-surface::before {
+  content:"";position:absolute;inset:0;z-index:0;opacity:0;padding:0;
+  border-radius:inherit;mask:none;background:radial-gradient(ellipse at 24% 0%,rgba(255,255,255,.9),transparent 47%);
+  transition:opacity 180ms ease;
+}
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-surface::after {
+  content:"";position:absolute;inset:1px;z-index:0;opacity:0;border-radius:inherit;
+  background:linear-gradient(112deg,transparent 12%,rgba(126,220,235,.25) 29%,transparent 42%,rgba(224,190,255,.2) 68%,rgba(255,211,178,.16) 83%,transparent 96%);
+  transform:none;animation:none;transition:opacity 180ms ease;
+}
+html[data-ui-style="glass"] .photo-glass-segmented .photo-glass-surface i {
+  inset:1px 12px 68%;opacity:0;background:linear-gradient(rgba(255,255,255,.78),transparent);
+  transition:opacity 180ms ease;
+}
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-lens {
+  top:-2px;width:calc(var(--segment-width) + 8px);height:calc(100% + 4px);
+  opacity:1;filter:drop-shadow(0 6px 10px rgba(66,55,105,.12));
+}
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-surface {
+  clip-path:none;border-radius:999px;
+  background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(255,255,255,.69));
+  box-shadow:0 8px 18px rgba(66,55,105,.14),inset 0 1px 1px rgba(255,255,255,.98),inset 0 -2px 5px rgba(105,86,216,.09);
+}
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-surface::before,
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-surface i { opacity:1; }
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-surface::after { opacity:.7; }
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling .photo-glass-lens,
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling .photo-glass-surface,
+html[data-ui-style="glass"] .photo-glass-segmented.phase-settling .photo-glass-surface::after { animation:none; }
+html[data-ui-style="glass"] .photo-glass-segmented button {
+  position:relative;z-index:2;width:50%;height:56px;min-height:44px;
+  border-radius:999px;color:#302b3d;font-size:15px;font-weight:600;
+  -webkit-tap-highlight-color:transparent;
+}
+html[data-ui-style="glass"] .photo-glass-segmented button svg { width:27px;height:27px; }
+html[data-ui-style="glass"] .photo-glass-segmented button[aria-selected="true"],
+html[data-ui-style="glass"] .photo-glass-segmented button.is-preview { color:#5844c2; }
+html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) button[aria-selected="true"]:not(.is-preview) { color:#302b3d; }
+html[data-ui-style="glass"] .photo-glass-segmented button:focus-visible { outline:3px solid #5844c2;outline-offset:1px; }
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  html[data-ui-style="glass"] .photo-glass-segmented:is(.phase-pressing,.phase-dragging) .photo-glass-surface { background:#f7f4ff; }
+}

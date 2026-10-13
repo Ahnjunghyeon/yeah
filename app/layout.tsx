@@ -5,6 +5,12 @@ import { ScrollAwareHeader } from "@/components/scroll-aware-header";
 import { PreferencesBoot } from "@/components/preferences-boot";
 import { currentUser, displayName, profileImage } from "@/lib/current-user";
 import "./globals.css";
+import "./glass-theme.css";
+import "./glass-light.css";
+import "./liquid-control.css";
+import "./mini-quiz.css";
+import "./refinements.css";
+import "./mafia.css";
 
 export const metadata: Metadata = {
   title: "예? — 이걸 맞히면 좀 인정.",
@@ -17,5 +23,5 @@ export const preferredRegion = "icn1";
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
-  return <html lang="ko"><body>{children}<ProfileMenu name={user ? displayName(user) : undefined} image={user ? profileImage(user) ?? undefined : undefined} /><PreferencesBoot /><ScrollAwareHeader /><SiteFooter /></body></html>;
+  return <html lang="ko" data-ui-style="glass"><body>{children}<ProfileMenu name={user ? displayName(user) : undefined} image={user ? profileImage(user) ?? undefined : undefined} /><PreferencesBoot /><ScrollAwareHeader /><SiteFooter /></body></html>;
 }

@@ -22,7 +22,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <header className="topbar landing-topbar"><Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link></header>
     <main className="login-main account-main screen-content">
       <section className="clay-hero login-card account-card">
-        <div className="login-heading account-heading"><span className="login-mark"><UserRound size={29} aria-hidden="true" /></span><h1>{name}님,<br /><em>내 공간에서 퀴즈를 모아봐요.</em></h1></div>
+        <div className="login-heading account-heading"><span className="login-mark"><UserRound size={29} aria-hidden="true" /></span><h1>{name}님,<br /><em>나만의 센스를 모아봐요.</em></h1></div>
         {user.email && <p className="account-email">{user.email}</p>}
         {params.error === "logout" && <p className="login-error" role="alert">로그아웃하지 못했어요. 다시 시도해 주세요.</p>}
         <div className="account-overview" aria-label="내 활동"><div><strong>{count.made}</strong><span>낸 문제</span></div><div><strong>{count.solved}</strong><span>맞힌 문제</span></div><div><strong>{count.kept}<small>/5</small></strong><span>킵한 문제</span></div></div>

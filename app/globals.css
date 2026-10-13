@@ -1,5 +1,5 @@
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
 @import "tailwindcss";
+@font-face{font-family:"Pretendard Variable";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/PretendardVariable.woff2") format("woff2")}
 
 :root{color-scheme:light;--ink:#302e40;--muted:#88859a;--purple:#8773db;--purple-dark:#6955c1;--bg:#f6f4fa;--white:#fff}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;letter-spacing:-.015em}button,input,select,textarea{font:inherit}button{cursor:pointer}a{text-decoration:none;color:inherit}button:disabled{cursor:not-allowed;opacity:.55}
@@ -443,7 +443,7 @@ body:has(.notifications-shell)>.notifications-shell{flex:1;width:100%;min-height
 .notification-read-all{margin-bottom:18px;padding-inline:15px}.notification-read-all:hover{background:#dce8cc}
 .notification-list{display:grid;gap:9px}.notification-list li{border:1px solid #ebe2d4;border-radius:15px;background:#fffefa;overflow:hidden;transition:transform .18s ease,box-shadow .18s ease}
 .notification-list li:first-child{border-top:1px solid #ebe2d4}.notification-list li.unread{border-color:#edddbd;background:#fff7e5;box-shadow:inset 3px 0 #ac3656}
-.notification-list li:hover{transform:translateY(-1px);box-shadow:0 5px 11px #5f4c3519}
+.notification-list li:hover{box-shadow:0 5px 11px #5f4c3519}
 .notification-list a{gap:13px;padding:14px;min-height:73px}.notification-list .friend-face{width:40px;height:40px}
 .notification-list strong{font-size:14px;font-weight:800;word-break:keep-all}.notification-list small{font-size:12px}.notification-panel .collection-empty{padding:25px 4px 9px;font-size:14px}
 .friend-send{min-width:0}.friend-send .ready-friend-button{width:100%}
@@ -458,6 +458,8 @@ body:has(.notifications-shell)>.notifications-shell{flex:1;width:100%;min-height
 .ready-secondary-actions :is(a,button){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:4px 9px;border:0;background:transparent;color:#604e56;font:inherit;font-size:13px;font-weight:800}
 .ready-secondary-actions :is(a,button):hover{color:#a22f4e}
 .account-save-callout{align-items:center}.account-save-callout p{margin:5px 0 12px}.account-save-link{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 12px;border:1px solid #e5d5ae;border-radius:12px;background:#fffaf0;color:#912b49;font-size:12px;font-weight:800;box-shadow:inset 0 2px 2px #fff9,0 3px 6px #5746341b}
+.owner-link-callout{align-items:flex-start}.owner-link-callout .owner-link-label{display:block;margin:14px 0 7px;font-size:12px;font-weight:850}.owner-manage-url{display:block;width:100%;min-width:0;padding:12px;border:1px solid #dacfe7;border-radius:12px;background:#fff;color:#50465e;font:inherit;font-size:12px;box-sizing:border-box}.owner-link-callout .manage-link-actions{margin-top:12px;flex-wrap:wrap}.owner-link-callout .manage-link-actions>*{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px}.owner-link-callout .manage-link-actions button{font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.anonymous-create-note{margin:16px 0 0;color:#655a69;font-size:12px;line-height:1.6;word-break:keep-all}
 @media(max-width:520px){.friend-search-panel .social-help{font-size:13px}.friend-self-tag{padding:12px}.friend-self-tag strong{font-size:14px}.friend-search-row{gap:9px}.friend-search-label{min-width:60px;font-size:12px}.friend-search-hint{margin-left:69px}.friend-search-field button{width:44px}.ready-action-grid{gap:9px}.ready-share-button,.ready-friend-button{font-size:12px;min-height:50px;gap:6px}.notification-list a{padding:12px}.notification-list strong{font-size:13px}}
 @media(max-width:360px){.friend-search-row{gap:6px}.friend-search-label{min-width:52px}.friend-search-hint{margin-left:58px;font-size:11px}.friend-self-tag strong span,.friend-search-identity strong span{margin-left:.65em}.ready-share-button,.ready-friend-button{font-size:11px}}
 
@@ -483,7 +485,6 @@ body:has(.notifications-shell)>.notifications-shell{flex:1;width:100%;min-height
 .notification-delete-item{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;width:82px;border:0;background:#aa3654;color:#fff;font-size:11px;font-weight:800;z-index:0}
 .notification-delete-item:hover{background:#8f2947}
 .notification-delete-item:focus-visible{z-index:3;outline:3px solid #87213b;outline-offset:-3px}
-@media(hover:hover){.notification-list li:hover .notification-entry{transform:translateX(-82px)}}
 @media(max-width:520px){.notification-toolbar{justify-content:space-between}.notification-list .notification-entry{min-height:75px}}
 
 /* Preferences are local to the browser and remain available on mobile. */

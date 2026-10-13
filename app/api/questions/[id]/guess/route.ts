@@ -1,6 +1,6 @@
 import { db, jsonError, normalizeAnswer } from "@/lib/game";
 import { earnedHints, safeLeaderboard } from "@/lib/hints";
-import { accountNickname, currentUser, profileImage } from "@/lib/current-user";
+import { currentUser, profileImage, solverDisplayName } from "@/lib/current-user";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
@@ -30,7 +30,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (typeof sessionId !== "string" || !/^[0-9a-f-]{36}$/i.test(sessionId)) return jsonError("플레이 정보를 확인할 수 없어요.");
   const database = db();
   const user = await currentUser();
-  const playerName = user ? accountNickname(user) : nickname;
+  const playerName = user ? solverDisplayName(user) : nickname;
   if (!playerName || playerName.length > 16) return jsonError("이름을 16자 이내로 입력해 주세요.");
   const playerImage = user ? profileImage(user) : null;
   const now = Date.now();

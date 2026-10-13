@@ -1,0 +1,48 @@
+/* Small interaction updates shared by the quiz, records and account screens. */
+html[data-ui-style="glass"] .photo-glass-segmented.phase-idle button { font-size:13px; }
+html[data-ui-style="glass"] .photo-glass-segmented.phase-idle button svg { width:23px;height:23px; }
+
+html[data-ui-style="glass"] .collection-panel .made-row { position:relative; }
+html[data-ui-style="glass"] .collection-panel .made-row>a.made-title { display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:10px;row-gap:3px;padding-right:46px; }
+html[data-ui-style="glass"] .collection-panel .made-row .made-title .made-answer { min-width:0;font-size:14px;line-height:1.35;overflow-wrap:anywhere; }
+html[data-ui-style="glass"] .collection-panel .made-row .made-title small { grid-column:2;min-width:0;padding-left:0;line-height:1.4;overflow-wrap:anywhere; }
+html[data-ui-style="glass"] .collection-panel .made-row>.record-delete-control { position:absolute;top:12px;right:2px;z-index:1; }
+html[data-ui-style="glass"] .record-delete-control.is-compact .record-delete { display:grid;place-items:center;width:38px;height:38px;min-height:38px;padding:0;border:1px solid #e9c0c6;border-radius:12px;background:#fff4f7;color:#a34b65;box-shadow:inset 0 1px #fff;cursor:pointer;transition:background 160ms ease,transform 160ms ease; }
+html[data-ui-style="glass"] .record-delete-control.is-compact .record-delete:hover { background:#fce8ee;transform:translateY(-1px); }
+html[data-ui-style="glass"] .record-delete-control.is-compact small { display:block;max-width:180px;margin-top:4px;padding:4px;background:#fff; }
+html[data-ui-style="glass"] .collection-panel .made-row .record-actions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:8px;margin:2px 0 14px 0; }
+html[data-ui-style="glass"] .collection-panel .made-row .record-actions>a.collection-result,
+html[data-ui-style="glass"] .collection-panel .made-row .record-actions>a.collection-play,
+html[data-ui-style="glass"] .collection-panel .made-row .record-actions .ready-friend-button { display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;min-width:0;min-height:42px;margin:0;padding:7px 6px;font-family:inherit;font-size:12px;font-weight:800;line-height:1.25;white-space:normal;text-align:center;text-decoration:none;box-shadow:inset 0 1px #fff9,0 3px 7px #40372f17; }
+html[data-ui-style="glass"] .collection-panel .made-row .record-actions>a.collection-result { color:var(--brand-strong,#5844c2);border:1px solid #cbbde9;border-radius:11px;background:#ede7fa; }
+html[data-ui-style="glass"] .collection-panel .made-row .record-actions .friend-send { width:100%; }
+html[data-ui-style="glass"] .collection-panel .made-row .record-actions .friend-send-list { width:min(290px,calc(100vw - 76px)); }
+html[data-ui-style="glass"] .collection-panel .made-row .record-actions :is(a,button):hover { transform:translateY(-1px); }
+
+html[data-ui-style="glass"] .owner-delete { display:flex;justify-content:flex-end;min-height:42px;margin:2px 0 8px; }
+html[data-ui-style="glass"] .owner-delete .record-delete-control { display:flex;flex-direction:column;align-items:flex-end; }
+
+/* One predictable back affordance lives beside the brand on detail pages. */
+html[data-ui-style="glass"] .subpage-header-leading { display:flex;align-items:center;gap:13px;min-width:0; }
+html[data-ui-style="glass"] .subpage-back { display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid rgba(105,87,153,.18);border-radius:14px;background:var(--glass-control,rgba(255,255,255,.8));color:var(--g-text,#302b3d);box-shadow:inset 0 1px rgba(255,255,255,.85),0 3px 9px rgba(85,71,130,.07);font-size:12px;font-weight:800;white-space:nowrap;transition:background 180ms ease,transform 180ms ease; }
+html[data-ui-style="glass"] .subpage-back:hover { background:#ede7fa;transform:translateX(-2px); }
+html[data-ui-style="glass"] .subpage-back:focus-visible { outline:3px solid var(--brand-strong,#5844c2);outline-offset:2px; }
+
+html[data-ui-style="glass"] :is(.landing-main,.login-main,.account-content,.main-wrap) { animation:yoiyoi-route-enter 260ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes yoiyoi-route-enter { from { opacity:0;translate:0 5px; } to { opacity:1;translate:0 0; } }
+@media (max-width:520px) {
+  html[data-ui-style="glass"] .collection-panel .made-row .record-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html[data-ui-style="glass"] .collection-panel .made-row .record-actions .friend-send { grid-column:1/-1; }
+}
+@media (max-width:700px) {
+  html[data-ui-style="glass"] .subpage-header-leading { gap:8px; }
+  html[data-ui-style="glass"] .subpage-back { width:44px;padding:0; }
+  html[data-ui-style="glass"] .subpage-back span,html[data-ui-style="glass"] .subpage-brand-text { display:none; }
+  html[data-ui-style="glass"] .subpage-topbar .brand-mark { margin-right:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-ui-style="glass"] :is(.landing-main,.login-main,.account-content,.main-wrap) { animation:none; }
+}
+html[data-ui-style="glass"][data-reduce-motion="true"] :is(.landing-main,.login-main,.account-content,.main-wrap) { animation:none; }
+@media (prefers-reduced-motion:reduce) { html[data-ui-style="glass"] .subpage-back { transition:none; } }
+html[data-ui-style="glass"][data-reduce-motion="true"] .subpage-back { transition:none; }
