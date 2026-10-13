@@ -4,7 +4,7 @@ import { currentUser } from "@/lib/current-user";
 import { safeStrokes } from "@/lib/game";
 import { ensureProfile, friendPair } from "@/lib/social";
 import { socialApiError } from "@/lib/social-api-error";
-import { advance, DRAW_TIME, isFriend, nextRelay, relayDrawers, relayDrawingAllowed, relayResult, relayTurn, roomDb, roomError, validRoomId, type Member, type RelayEntry, type Room } from "@/lib/rooms";
+import { advance, chooseWords, DRAW_TIME, isFriend, nextRelay, relayDrawers, relayDrawingAllowed, relayResult, relayTurn, ROOM_LIFETIME, roomDb, roomError, validRoomId, type Member, type RelayEntry, type Room } from "@/lib/rooms";
 import { guessText } from "@/lib/rooms";
 
 export const runtime = "nodejs";
@@ -149,14 +149,27 @@ export async function POST(request: Request, { params }: Ctx) {
         await tx`DELETE FROM game_rooms WHERE id=${id}`;
         return { left: true };
       }
+      if (action === "replay") {
+        if (room.host_user_id !== user.id || room.status !== "finished") return { error: "방장만 게임이 끝난 뒤 다시 시작할 수 있어요.", status: 403 };
+        const [seed, odd] = chooseWords();
+        // Keep the last guesser for round-robin assignment; clear only this round's data.
+        await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
+        await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
+        await tx`UPDATE game_rooms SET status='waiting',seed_word=${seed},odd_word=${room.game_type === "mafia" ? odd : null},
+          odd_user_id=NULL,winner=NULL,phase_ends_at=NULL,turn_index=0,expires_at=${Date.now() + ROOM_LIFETIME} WHERE id=${id}`;
+        return { ok: true };
+      }
       if (action === "start") {
         if (room.status !== "waiting" || room.host_user_id !== user.id) return { error: "방장만 대기 중인 방을 시작할 수 있어요.", status: 403 };
         if (members.length < 3 || !members.every(m => m.ready)) return { error: "세 명 이상 모여 모두 준비하면 시작할 수 있어요.", status: 409 };
         const nextStatus = room.game_type === "mafia" ? "drawing" : "relay";
         const odd = room.game_type === "mafia" ? members[randomInt(members.length)].user_id : null;
-        const guesser = room.game_type === "relay" ? members[randomInt(members.length)].user_id : null;
+        // First game is random; later games cycle through the same seats so everyone guesses once.
+        const lastGuesserIndex = members.findIndex(m => m.user_id === room.guesser_user_id);
+        const guesser = room.game_type === "relay"
+          ? members[lastGuesserIndex < 0 ? randomInt(members.length) : (lastGuesserIndex + 1) % members.length].user_id : null;
         const ends = Date.now() + DRAW_TIME;
-        await tx`UPDATE game_rooms SET status=${nextStatus},odd_user_id=${odd},guesser_user_id=${guesser},phase_ends_at=${ends},turn_index=0 WHERE id=${id}`;
+        await tx`UPDATE game_rooms SET status=${nextStatus},odd_user_id=${odd},guesser_user_id=${guesser},phase_ends_at=${ends},turn_index=0,expires_at=${Date.now() + ROOM_LIFETIME} WHERE id=${id}`;
         return { ok: true };
       }
       if (action === "draw") {
@@ -182,7 +195,7 @@ export async function POST(request: Request, { params }: Ctx) {
         if (relayTurn(room, members)?.user_id !== user.id) return { error: "친구 차례가 끝날 때까지 기다려 주세요.", status: 403 };
         if ((room.turn_index < members.length - 1) !== (action === "relay_draw")) return { error: "이번 차례의 입력을 확인해 주세요.", status: 400 };
         if (action === "relay_draw") {
-          const [previous] = await tx<RelayEntry[]>`SELECT drawing FROM relay_entries WHERE room_id=${id} AND kind='drawing' AND turn_index<${room.turn_index} ORDER BY turn_index DESC LIMIT 1`;
+          const [previous] = await tx<RelayEntry[]>`SELECT drawing,drawing_aspect FROM relay_entries WHERE room_id=${id} AND kind='drawing' AND turn_index<${room.turn_index} ORDER BY turn_index DESC LIMIT 1`;
           const base = previous?.drawing ? safeStrokes(JSON.parse(previous.drawing)) : [];
           if (!base || !drawing || !relayDrawingAllowed(base, drawing, members.length - 1)) return { error: "앞사람의 그림을 유지하며 내 차례에 새 선을 추가해 주세요.", status: 400 };
           if (base.length && Math.abs(aspect - previous.drawing_aspect) > .00001) return { error: "앞사람의 그림 비율을 바꿀 수 없어요.", status: 400 };

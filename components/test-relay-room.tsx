@@ -110,7 +110,7 @@ export function TestRelayRoom() {
 
   return <div className="mafia-room test-relay-room">
     <section className="clay-surface mafia-panel mafia-room-head"><div className="mafia-title-line"><span className="mafia-mark game-mark"><GameIcon name="relay" size={60} /></span><div><h1>그림 이어맞추기 TEST</h1><p>3명 체험 · 하나의 그림을 차례로 완성해요</p></div></div><span className="test-room-badge">TEST</span></section>
-    <p className="test-room-explain">나와 가상 참가자 2명으로 게임 흐름을 체험합니다. 이 화면은 로그인·실시간 연결·DB 저장 없이 브라우저 안에서만 진행돼요. 실제 방에서는 마지막 정답자가 무작위로 정해집니다.</p>
+    <p className="test-room-explain">나와 가상 참가자 2명으로 게임 흐름을 체험합니다. 로그인·실시간 연결·DB 저장 없이 브라우저에서만 진행돼요. 실제 방에서는 첫 정답자를 무작위로 고른 다음, 같은 참가자끼리 다시 하면 정답자 역할이 차례로 돌아갑니다.</p>
 
     {!started && <section className="clay-surface mafia-panel room-lobby"><div className="room-lobby-header"><div><h2>게임 대기실</h2><p>이번 TEST에서 체험할 역할을 골라 주세요.</p></div><strong>{ready ? 3 : 2}/3 준비</strong></div>
       <div className="test-relay-roles" role="group" aria-label="TEST에서 체험할 역할"><button type="button" className={role === "drawer" ? "chosen" : ""} aria-pressed={role === "drawer"} onClick={() => setRole("drawer")}><strong>그림 담당</strong><small>내가 먼저 그리고 친구가 이어 그려요</small></button><button type="button" className={role === "guesser" ? "chosen" : ""} aria-pressed={role === "guesser"} onClick={() => setRole("guesser")}><strong>마지막 정답자</strong><small>친구들이 완성한 그림을 맞혀요</small></button></div>
@@ -127,6 +127,6 @@ export function TestRelayRoom() {
     </section>}
 
     {finished && <section className="clay-surface mafia-panel relay-result"><h2>{correct ? "정답! 함께 그린 그림이 통했어요" : "이번 그림은 아쉽게 못 맞혔어요"}</h2><p>제시어 <strong>{ANSWER}</strong> · 마지막 답 <strong>{finalGuess}</strong></p><div className="relay-scoreboard"><span>{guesser} <strong>+{correct ? 100 : 0}점</strong></span>{drawers.map((name, index) => <span key={name}>{name} <strong>+{correct && snapshots[index]?.contributed ? 50 : 0}점</strong></span>)}</div><ol className="relay-timeline">{snapshots.map((step, index) => <li key={index}><span className="relay-step-number">{index + 1}</span><div><h3>{step.name} · 이어 그리기</h3><StrokeArt strokes={step.drawing} aspect={aspect} /></div></li>)}<li><span className="relay-step-number">3</span><div><h3>{guesser} · 최종 정답</h3><p>{finalGuess}</p></div></li></ol><button type="button" className="mafia-soft-button test-relay-retry" onClick={reset}><RotateCcw size={17} /> 다른 역할로 다시 TEST</button></section>}
-    <Link href="/rooms" className="mafia-small-link test-room-exit">실제 방 목록으로 <ArrowRight size={15} /></Link>
+    <Link href="/" className="mafia-small-link test-room-exit">메인으로 <ArrowRight size={15} /></Link>
   </div>;
 }

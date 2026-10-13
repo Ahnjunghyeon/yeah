@@ -7,6 +7,7 @@ export const roomDb = db;
 export const roomError = jsonError;
 export const roomId = () => randomToken(9);
 export const ROOM_LIFETIME = 24 * 60 * 60 * 1000;
+export const RESULT_LIFETIME = 30 * 60 * 1000;
 export const DRAW_TIME = 90_000;
 export const VOTE_TIME = 90_000;
 export const RELAY_TIME = 90_000;
@@ -34,7 +35,8 @@ export async function nextRelay(tx: TransactionSql, room: Room, members: Member[
   const ends = next >= members.length - 1 ? RELAY_GUESS_TIME : RELAY_TIME;
   if (next >= members.length) {
     room.status = "finished"; room.phase_ends_at = null;
-    await tx`UPDATE game_rooms SET status='finished',phase_ends_at=NULL WHERE id=${room.id}`;
+    room.expires_at = String(Date.now() + RESULT_LIFETIME);
+    await tx`UPDATE game_rooms SET status='finished',phase_ends_at=NULL,expires_at=${room.expires_at} WHERE id=${room.id}`;
   } else {
     room.turn_index = next; room.phase_ends_at = String(Date.now() + ends);
     await tx`UPDATE game_rooms SET turn_index=${next},phase_ends_at=${room.phase_ends_at} WHERE id=${room.id}`;
@@ -115,7 +117,8 @@ export async function advance(tx: TransactionSql, room: Room, members: Member[])
     room.status = "finished";
     room.winner = mafiaWinner(members, room.odd_user_id!);
     room.phase_ends_at = null;
-    await tx`UPDATE game_rooms SET status='finished',winner=${room.winner},phase_ends_at=NULL WHERE id=${room.id}`;
+    room.expires_at = String(now + RESULT_LIFETIME);
+    await tx`UPDATE game_rooms SET status='finished',winner=${room.winner},phase_ends_at=NULL,expires_at=${room.expires_at} WHERE id=${room.id}`;
   }
   if (room.status === "relay" && Number(room.phase_ends_at) <= now) {
     const index = room.turn_index;

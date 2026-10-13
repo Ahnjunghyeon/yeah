@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Clock3, LockKeyhole, Power, UsersRound } from "lucide-react";
+import { ArrowRight, Check, Clock3, LockKeyhole, Power, RotateCcw, UsersRound } from "lucide-react";
 import { GameIcon } from "@/components/game-icon";
 import { DrawingBoard, StrokeArt } from "@/components/drawing-board";
 import type { Stroke } from "@/lib/game";
@@ -52,6 +52,9 @@ export function GameRoom({ id }: { id: string }) {
   const [liveDrawings, setLiveDrawings] = useState<Record<string, LiveDrawing>>({});
   const [artConnected, setArtConnected] = useState(false);
   const statusRef = useRef("");
+  const lastFinishedPoll = useRef(0);
+  const lastConnectedPoll = useRef(0);
+  const stateConnected = useRef(false);
   const phaseRef = useRef("");
   const refreshPending = useRef(false);
   const stateChannel = useRef<RealtimeChannel | null>(null);
@@ -97,7 +100,19 @@ export function GameRoom({ id }: { id: string }) {
 
   useEffect(() => {
     const initial = window.setTimeout(() => void refresh(), 0);
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible" && statusRef.current !== "finished") void refresh(true); }, 5000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      // Keep a slow fallback in the result view so a replay works when Realtime is unavailable.
+      if (statusRef.current === "finished") {
+        if (Date.now() - lastFinishedPoll.current < 15_000) return;
+        lastFinishedPoll.current = Date.now();
+      } else if (stateConnected.current) {
+        // Broadcast updates arrive immediately; retain a slower DB fallback.
+        if (Date.now() - lastConnectedPoll.current < 15_000) return;
+        lastConnectedPoll.current = Date.now();
+      }
+      void refresh(true);
+    }, 5000);
     const visible = () => { if (document.visibilityState === "visible") void refresh(true); };
     document.addEventListener("visibilitychange", visible);
     return () => { window.clearTimeout(initial); window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
@@ -129,6 +144,7 @@ export function GameRoom({ id }: { id: string }) {
             : mine.status === "relay" && mine.relay?.myTurn && mine.relay.currentKind === "drawing" ? strokesRef.current : [];
           if (drawing.length) void artChannel.current.send({ type: "broadcast", event: "snapshot", payload: { userId: memberId, strokes: drawing, aspect: mine.me.myDrawingAspect ?? aspectRef.current } }).catch(() => {});
         }).subscribe(status => {
+          stateConnected.current = status === "SUBSCRIBED";
           if (status !== "SUBSCRIBED" || !active) return;
           refreshSoon();
           if (roomRef.current?.status === "drawing" && roomRef.current.me?.submitted
@@ -138,7 +154,7 @@ export function GameRoom({ id }: { id: string }) {
         });
       stateChannel.current = channel;
     }).catch(() => {});
-    return () => { active = false; authWatch.subscription.unsubscribe(); if (channel) void supabase.removeChannel(channel); if (stateChannel.current === channel) stateChannel.current = null; };
+    return () => { active = false; stateConnected.current = false; authWatch.subscription.unsubscribe(); if (channel) void supabase.removeChannel(channel); if (stateChannel.current === channel) stateChannel.current = null; };
   }, [id, memberId, refreshSoon]);
 
   useEffect(() => {
@@ -279,7 +295,12 @@ export function GameRoom({ id }: { id: string }) {
 
     {room.gameType === "relay" && room.status === "finished" && <section className="clay-surface mafia-panel relay-result"><h2>{!room.relay?.final ? "이전 방식으로 이어진 그림이에요" : room.relay.final.correct ? "정답! 함께 그린 그림이 통했어요" : "이번 그림은 아쉽게 못 맞혔어요"}</h2><p>제시어 <strong>{room.relay?.seedWord}</strong>{room.relay?.final && <> · 마지막 답 <strong>{room.relay.final.guess || "시간 초과"}</strong></>}</p>{room.relay?.final && <><div className="relay-scoreboard">{room.relay.final.scores.map(score => <span key={score.userId}>{room.members.find(m => m.id === score.userId)?.nickname} <strong>+{score.points}점</strong></span>)}</div><p>정답이면 맞힌 친구 100점, 그림 친구들은 100점을 나눠 받아요. 그림을 추가하지 못한 차례는 0점이에요.</p></>}<ol className="relay-timeline">{room.relay?.entries?.map(entry => <li key={entry.turnIndex}><span className="relay-step-number">{entry.turnIndex + 1}</span><div><h3>{room.members.find(m => m.id === entry.userId)?.nickname} · {entry.kind === "drawing" ? "이어 그리기" : "정답"}</h3>{entry.kind === "drawing" ? entry.drawing?.length ? <StrokeArt strokes={entry.drawing} aspect={entry.drawingAspect} /> : <p>시간 안에 그림을 더하지 못했어요.</p> : <p>{entry.word || "시간 안에 제출하지 못했어요"}</p>}</div></li>)}</ol></section>}
 
-    {room.status === "finished" && <div className="room-end-actions"><Link className="clay-primary mafia-new-room" href="/rooms">새 방 만들기 <ArrowRight size={17} /></Link><Link className="mafia-soft-button" href="/">다른 방 둘러보기</Link>{me?.isHost && <button type="button" className="room-leave" disabled={busy} onClick={() => { if (window.confirm("이 방과 결과를 삭제할까요?")) void act("close"); }}>결과와 방 삭제</button>}</div>}
+    {room.status === "finished" && <div className="room-end-actions">
+      {me?.isHost ? <button type="button" className="clay-primary mafia-new-room" disabled={busy} onClick={() => void act("replay")}><RotateCcw size={17} /> {busy ? "준비 중…" : "같은 멤버로 다시하기"}</button> : <p className="room-replay-note">방장이 다시하기를 누르면 이 방에서 다시 준비할 수 있어요.</p>}
+      <Link className="mafia-soft-button" href="/rooms">새 방 만들기 <ArrowRight size={17} /></Link><Link className="mafia-soft-button" href="/">다른 방 둘러보기</Link>
+      {me?.isHost && <button type="button" className="room-leave" disabled={busy} onClick={() => { if (window.confirm("이 방과 결과를 삭제할까요?")) void act("close"); }}>결과와 방 삭제</button>}
+      <small className="room-result-expiry">결과는 게임 종료 후 약 30분 동안 볼 수 있어요. 다시 시작하면 이전 판의 그림과 결과가 정리됩니다.</small>
+    </div>}
     {error && <p className="mafia-error" role="alert">{error}</p>}
   </div>;
 }
