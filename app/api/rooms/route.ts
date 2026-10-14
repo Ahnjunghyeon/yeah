@@ -3,7 +3,7 @@ import { currentRoomUserId } from "@/lib/current-room-user";
 import { after } from "next/server";
 import { ensureProfile } from "@/lib/social";
 import { socialApiError } from "@/lib/social-api-error";
-import { chooseWords, ROOM_LIFETIME, roomDb, roomError, roomId, roomTitle } from "@/lib/rooms";
+import { ROOM_LIFETIME, roomDb, roomError, roomId, roomTitle } from "@/lib/rooms";
 
 export const runtime = "nodejs";
 export const preferredRegion = "icn1";
@@ -72,14 +72,13 @@ export async function POST(request: Request) {
     const authDoneAt = performance.now();
     const id = roomId();
     const now = Date.now();
-    const [seed, odd] = chooseWords();
     const created = await sql.begin(async tx => {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
       const [count] = await tx<{ total: number }[]>`SELECT COUNT(*)::int AS total FROM game_rooms
         WHERE host_user_id=${userId} AND game_type=${gameType} AND test_mode=${testMode} AND status<>'finished' AND expires_at>${now}`;
       if (count.total >= 2) return false;
       await tx`INSERT INTO game_rooms(id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,created_at,expires_at)
-        VALUES (${id},${userId},${title},${gameType},${visibility},${testMode},'waiting',${seed},${gameType === "mafia" ? odd : null},${now},${now + (testMode ? 60 * 60 * 1000 : ROOM_LIFETIME)})`;
+        VALUES (${id},${userId},${title},${gameType},${visibility},${testMode},'waiting','',NULL,${now},${now + (testMode ? 60 * 60 * 1000 : ROOM_LIFETIME)})`;
       await tx`INSERT INTO game_members(room_id,user_id,nickname,joined_at) VALUES (${id},${userId},${profile.nickname},${now})`;
       return true;
     });

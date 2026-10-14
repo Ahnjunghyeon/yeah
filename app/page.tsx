@@ -1,13 +1,15 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Bookmark } from "lucide-react";
 import { LandingMiniQuiz } from "@/components/landing-mini-quiz";
 import { InvitePreference } from "@/components/room-presence";
 import { RoomBrowser } from "@/components/room-browser";
+import { LandingCursorField } from "@/components/landing-cursor-field";
 
 export default function Home() {
   return <div className="app-shell landing-shell home-shell" data-ui-style="clay-pistachio">
     <header className="topbar landing-topbar">
-      <Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span> 예?</Link>
+      <Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><Image src="/images/yoiyoi-logo.png" alt="" width={38} height={38} priority /></span> 예?</Link>
     </header>
 
     <main className="landing-main screen-content">
@@ -21,6 +23,7 @@ export default function Home() {
           <p className="landing-save-note"><Bookmark size={15} aria-hidden="true" /> 로그인하면 내가 낸 문제와 맞힌 기록을 보고, 마음에 드는 문제를 킵할 수 있어요.</p>
         </div>
         <div className="landing-visual mini-quiz-wrap">
+          <LandingCursorField />
           <LandingMiniQuiz />
         </div>
       </section>

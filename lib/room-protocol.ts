@@ -1,4 +1,7 @@
 export const artTopic = (id: string, roundId: string, turnIndex: number) => `ye-room-art:${id}:${roundId}:${turnIndex}`;
+export type RoomChatKind = "lobby" | "mafia" | "relay";
+export const roomChatTopic = (id: string, roundId: string, kind: RoomChatKind) =>
+  kind === "relay" ? `ye-room-drawers-chat:${id}` : `ye-room-${kind}-chat:${id}:${roundId}`;
 export const isOlderRoom = (current: { stateVersion: number } | null, incoming: { stateVersion: number }) =>
   !!current && incoming.stateVersion < current.stateVersion;
 export const frameMatches = (room: { roundId: string; turnIndex: number }, frame: { roundId?: unknown; turnIndex?: unknown }) =>
