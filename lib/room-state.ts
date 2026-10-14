@@ -11,14 +11,17 @@ async function membersFor(tx: TransactionSql, id: string) {
 
 export async function roomResponse(id: string, userId: string) {
     const sql = roomDb();
-    const load = () => Promise.all([
-      sql<Room[]>`SELECT id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
-        phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id}`,
-      sql<Member[]>`SELECT m.user_id,m.nickname,m.ready,m.drawing,m.drawing_aspect,m.vote_for,m.joined_at::text,
-          false AS is_bot,p.profile_image FROM game_members m LEFT JOIN user_profiles p ON p.user_id=m.user_id WHERE m.room_id=${id}
-        UNION ALL SELECT b.bot_id AS user_id,b.nickname,b.ready,b.drawing,b.drawing_aspect,b.vote_for,b.joined_at::text,
-          true AS is_bot,NULL::text AS profile_image FROM room_test_bots b WHERE b.room_id=${id} ORDER BY joined_at,user_id`,
-    ]);
+    // One SQL snapshot: roster and version must correspond to the same database read.
+    const load = async (): Promise<[Room[], Member[]]> => {
+      const rows = await sql<(Room & { roster: Member[] })[]>`SELECT r.*, r.state_version::text AS state_version,
+        COALESCE((SELECT jsonb_agg(seat ORDER BY seat.joined_at,seat.user_id) FROM (
+          SELECT m.user_id,m.nickname,m.ready,m.drawing,m.drawing_aspect,m.vote_for,m.joined_at::text,
+            false AS is_bot,p.profile_image FROM game_members m LEFT JOIN user_profiles p ON p.user_id=m.user_id WHERE m.room_id=r.id
+          UNION ALL SELECT b.bot_id,b.nickname,b.ready,b.drawing,b.drawing_aspect,b.vote_for,b.joined_at::text,
+            true,NULL::text FROM room_test_bots b WHERE b.room_id=r.id
+        ) seat),'[]'::jsonb) AS roster FROM game_rooms r WHERE r.id=${id}`;
+      return [rows, rows[0]?.roster ?? []];
+    };
     let [rooms, members] = await load();
     let room = rooms[0];
     if (!room || Number(room.expires_at) <= Date.now()) return roomError("방이 없거나 이용 시간이 지났어요.", 404);
@@ -30,7 +33,7 @@ export async function roomResponse(id: string, userId: string) {
     }
     if ((room.status === "drawing" || room.status === "voting" || room.status === "relay") && Number(room.phase_ends_at) <= Date.now()) {
       await sql.begin(async tx => {
-        const [locked] = await tx<Room[]>`SELECT id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
+        const [locked] = await tx<Room[]>`SELECT round_id,state_version::text,id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
           phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id} FOR UPDATE`;
         if (locked && locked.status !== "finished") await advance(tx, locked, await membersFor(tx, id));
       });
@@ -40,7 +43,7 @@ export async function roomResponse(id: string, userId: string) {
     }
     const me = members.find(m => m.user_id === userId);
     if (!me && room.status !== "waiting") return roomError("이미 시작한 방이에요.", 403);
-    const showDrawings = room.status === "voting" || room.status === "finished";
+    const showDrawings = room.status === "voting" || room.status === "finished" || room.game_type === "mafia" && room.status === "drawing" && !!me?.drawing;
     const entries = room.game_type === "relay" && me && room.status === "finished"
       ? await sql<RelayEntry[]>`SELECT turn_index,COALESCE(bot_id,user_id) AS user_id,kind,word,drawing,drawing_aspect FROM relay_entries WHERE room_id=${id} ORDER BY turn_index`
       : room.game_type === "relay" && me && room.status === "relay"
@@ -55,7 +58,7 @@ export async function roomResponse(id: string, userId: string) {
     const sharedDrawing = canSeeRelayDrawing && previousDrawing?.drawing ? safeStrokes(JSON.parse(previousDrawing.drawing)) : null;
     const final = room.status === "finished" && room.game_type === "relay" && room.guesser_user_id ? relayResult(room, members, entries) : null;
     return Response.json({
-      id, title: room.title, gameType: room.game_type, visibility: room.visibility, testMode: room.test_mode, status: room.status,
+      id, roundId: room.round_id, stateVersion: Number(room.state_version), title: room.title, gameType: room.game_type, visibility: room.visibility, testMode: room.test_mode, status: room.status,
       phaseEndsAt: room.phase_ends_at ? Number(room.phase_ends_at) : null, turnIndex: room.turn_index,
       memberCount: members.length, turnName: turnMember?.nickname ?? null,
       winner: room.status === "finished" ? room.winner : null,

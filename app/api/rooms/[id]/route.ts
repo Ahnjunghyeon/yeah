@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: Ctx) {
     const profile = action === "join" ? existingProfile ?? await currentUser().then(user => user ? ensureProfile(user) : null) : null;
     const authDoneAt = performance.now();
     const outcome = await sql.begin(async tx => {
-      const [room] = await tx<Room[]>`SELECT id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
+      const [room] = await tx<Room[]>`SELECT round_id,state_version::text,id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,odd_user_id,guesser_user_id,winner,
         phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id} FOR UPDATE`;
       if (!room || Number(room.expires_at) <= Date.now()) return { error: "방이 없거나 이용 시간이 지났어요.", status: 404 };
       if (room.test_mode && room.host_user_id !== userId) return { error: "테스트방은 만든 사람만 이용할 수 있어요.", status: 403 };
@@ -66,7 +66,8 @@ export async function POST(request: Request, { params }: Ctx) {
       if (action === "ready") {
         if ((room.status !== "waiting" && room.status !== "finished") || typeof body.ready !== "boolean") return { error: "대기 중이거나 게임이 끝난 뒤 준비할 수 있어요.", status: 409 };
         await tx`UPDATE game_members SET ready=${body.ready} WHERE room_id=${id} AND user_id=${userId}`;
-        return { ok: true };
+        const [version]=await tx`SELECT state_version::text FROM game_rooms WHERE id=${id}`;
+        return { ok: true, stateVersion:Number(version.state_version) };
       }
       if (action === "leave") {
         if (room.status !== "waiting") return { error: "시작한 게임에서는 방을 나갈 수 없어요.", status: 409 };
@@ -83,6 +84,7 @@ export async function POST(request: Request, { params }: Ctx) {
         if (room.host_user_id !== userId || room.status !== "finished") return { error: "방장만 게임이 끝난 뒤 다시 시작할 수 있어요.", status: 403 };
         const [seed, odd] = chooseWords();
         // Keep the last guesser for round-robin assignment; clear only this round's data.
+        await tx`DELETE FROM room_live_drawings WHERE room_id=${id}`;
         await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
         await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
         if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
@@ -105,8 +107,9 @@ export async function POST(request: Request, { params }: Ctx) {
           await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
           if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
         }
+        await tx`DELETE FROM room_live_drawings WHERE room_id=${id}`;
         const ends = Date.now() + (room.game_type === "mafia" ? DRAW_TIME : RELAY_TIME);
-        await tx`UPDATE game_rooms SET status=${nextStatus},seed_word=${newSeed},odd_word=${room.game_type === "mafia" ? newOdd : null},
+        await tx`UPDATE game_rooms SET round_id=gen_random_uuid(),bot_run_until=0,status=${nextStatus},seed_word=${newSeed},odd_word=${room.game_type === "mafia" ? newOdd : null},
           odd_user_id=${odd},guesser_user_id=${guesser},winner=NULL,phase_ends_at=${ends},turn_index=0,expires_at=${Date.now() + ROOM_LIFETIME} WHERE id=${id}`;
         return { ok: true };
       }
@@ -149,7 +152,7 @@ export async function POST(request: Request, { params }: Ctx) {
     const mutationDoneAt = performance.now();
     const timing = () => `auth;dur=${(authDoneAt - startedAt).toFixed(1)}, db;dur=${(mutationDoneAt - authDoneAt).toFixed(1)}, view;dur=${(performance.now() - mutationDoneAt).toFixed(1)}`;
     if (outcome.left) return Response.json(outcome, { headers: { ...headers, "Server-Timing": timing() } });
-    if (action === "ready") return Response.json({ ok: true, ready: body.ready }, { headers: { ...headers, "Server-Timing": timing() } });
+    if (action === "ready") return Response.json({ ok: true, ready: body.ready, stateVersion: outcome.stateVersion }, { headers: { ...headers, "Server-Timing": timing() } });
     const detail = await roomResponse(id, userId);
     if (!detail.ok) return detail;
     const latestRoom = await detail.json();

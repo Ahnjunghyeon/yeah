@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Bookmark } from "lucide-react";
 import { LandingMiniQuiz } from "@/components/landing-mini-quiz";
+import { InvitePreference } from "@/components/room-presence";
 import { RoomBrowser } from "@/components/room-browser";
 
 export default function Home() {
@@ -24,6 +25,7 @@ export default function Home() {
         </div>
       </section>
 
+      <InvitePreference />
       <RoomBrowser />
       <p className="landing-footnote">혼자 문제를 내고 싶다면 위의 문제 만들기를, 함께 놀고 싶다면 열린 방을 골라 보세요.</p>
     </main>

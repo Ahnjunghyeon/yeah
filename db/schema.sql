@@ -159,3 +159,24 @@ CREATE TABLE IF NOT EXISTS room_test_bots (
 );
 ALTER TABLE relay_entries ADD COLUMN IF NOT EXISTS bot_id UUID;
 ALTER TABLE room_test_bots ENABLE ROW LEVEL SECURITY;
+
+-- v19 columns and bounded live checkpoints. Apply db/UPDATE_V19.sql for realtime functions/policies.
+ALTER TABLE public.game_rooms ADD COLUMN IF NOT EXISTS round_id UUID NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE public.game_rooms ADD COLUMN IF NOT EXISTS state_version BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE public.game_rooms ADD COLUMN IF NOT EXISTS bot_run_until BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE public.user_profiles ADD COLUMN IF NOT EXISTS allow_room_invites BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.user_profiles ADD COLUMN IF NOT EXISTS last_seen_at BIGINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS profiles_invitable_idx ON public.user_profiles(last_seen_at DESC) WHERE allow_room_invites=true;
+CREATE TABLE IF NOT EXISTS public.room_live_drawings (
+  room_id TEXT NOT NULL REFERENCES public.game_rooms(id) ON DELETE CASCADE,
+  actor_id UUID NOT NULL,
+  round_id UUID NOT NULL,
+  turn_index INTEGER NOT NULL,
+  version BIGINT NOT NULL,
+  strokes JSONB NOT NULL CHECK(jsonb_typeof(strokes)='array'),
+  active JSONB,
+  aspect DOUBLE PRECISION NOT NULL CHECK(aspect BETWEEN .3 AND 6),
+  updated_at BIGINT NOT NULL,
+  PRIMARY KEY(room_id,actor_id)
+);
+ALTER TABLE public.room_live_drawings ENABLE ROW LEVEL SECURITY;

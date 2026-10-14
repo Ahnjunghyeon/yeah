@@ -17,7 +17,7 @@ export const validRoomId = (id: string) => /^[0-9a-f]{18}$/.test(id);
 
 export type RoomType = "mafia" | "relay";
 export type RoomStatus = "waiting" | "drawing" | "voting" | "relay" | "finished";
-export type Room = { id: string; host_user_id: string; title: string; game_type: RoomType; visibility: "public" | "friends"; test_mode: boolean; status: RoomStatus; seed_word: string; odd_word: string | null; odd_user_id: string | null; guesser_user_id: string | null; winner: "players" | "mafia" | null; phase_ends_at: string | null; turn_index: number; expires_at: string; created_at: string };
+export type Room = { round_id: string; state_version: string; id: string; host_user_id: string; title: string; game_type: RoomType; visibility: "public" | "friends"; test_mode: boolean; status: RoomStatus; seed_word: string; odd_word: string | null; odd_user_id: string | null; guesser_user_id: string | null; winner: "players" | "mafia" | null; phase_ends_at: string | null; turn_index: number; expires_at: string; created_at: string };
 export type Member = { user_id: string; nickname: string; ready: boolean; drawing: string | null; drawing_aspect: number; vote_for: string | null; joined_at: string; is_bot: boolean; profile_image?: string | null };
 export type RelayEntry = { turn_index: number; user_id: string; kind: "drawing" | "guess"; word: string | null; drawing: string | null; drawing_aspect: number };
 

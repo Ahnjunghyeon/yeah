@@ -3,6 +3,8 @@ import { safeStrokes } from "@/lib/game";
 import { socialApiError } from "@/lib/social-api-error";
 import { testBotStrokes } from "@/lib/test-bot-art";
 import { advance, nextRelay, relayTurn, roomDb, roomError, roomMembers, validRoomId, type RelayEntry, type Room } from "@/lib/rooms";
+import { persistLiveFrame } from "@/lib/room-live";
+import { artTopic } from "@/lib/room-protocol";
 import { roomResponse } from "@/lib/room-state";
 
 export const runtime = "nodejs";
@@ -21,7 +23,7 @@ export async function POST(request: Request, { params }: Ctx) {
     const sql = roomDb();
     const action = body.action;
     const outcome = await sql.begin(async tx => {
-      const [room] = await tx<Room[]>`SELECT id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,
+      const [room] = await tx<Room[]>`SELECT round_id,state_version::text,id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,
         odd_user_id,guesser_user_id,winner,phase_ends_at::text,turn_index,expires_at::text,created_at::text
         FROM game_rooms WHERE id=${id} FOR UPDATE`;
       if (!room || !room.test_mode || room.host_user_id !== userId || Number(room.expires_at) <= Date.now())
@@ -30,7 +32,8 @@ export async function POST(request: Request, { params }: Ctx) {
       const bots = members.filter(m => m.is_bot);
       if (action === "add") {
         if (room.status !== "waiting" || members.length >= 8) return { error: "대기 중인 방에는 최대 8명까지 들어올 수 있어요.", status: 409 };
-        const nickname = `그림봇 ${bots.length + 1}`;
+        const freeNumber = Array.from({length:7},(_,i)=>i+1).find(n=>!bots.some(b=>b.nickname===`그림봇 ${n}`)) ?? bots.length+1;
+        const nickname = `그림봇 ${freeNumber}`;
         await tx`INSERT INTO room_test_bots(room_id,nickname,joined_at) VALUES (${id},${nickname},${Date.now() + bots.length + 1})`;
         return { ok: true };
       }
@@ -48,13 +51,17 @@ export async function POST(request: Request, { params }: Ctx) {
         return { ok: true };
       }
       if (action !== "step") return { error: "지원하지 않는 동작이에요.", status: 400 };
+      if (room.status === "drawing" || room.status === "relay") {
+        const claimed=await tx`UPDATE game_rooms SET bot_run_until=${Date.now()+12000} WHERE id=${id} AND bot_run_until<${Date.now()} RETURNING id`;
+        if (!claimed.length) return { idle:true };
+      }
       if (room.status === "drawing") {
         // Wait until the real player has submitted, so they can watch bot strokes arrive.
         const me = members.find(m => m.user_id === userId);
         const bot = bots.find(b => b.drawing === null);
-        if (!me?.drawing || !bot) return { idle: true };
+        if (!me?.drawing || !bot) { await tx`UPDATE game_rooms SET bot_run_until=0 WHERE id=${id}`; return { idle:true }; }
         const drawing = testBotStrokes(bot.user_id === room.odd_user_id ? room.odd_word ?? room.seed_word : room.seed_word, bots.indexOf(bot));
-        return { draw: { botId: bot.user_id, drawing, aspect: 500 / 340, roomStatus: "drawing" } };
+        return { draw: { botId: bot.user_id, drawing, aspect: 500 / 340, roomStatus: "drawing", roundId: room.round_id, turnIndex: room.turn_index } };
       }
       if (room.status === "voting") {
         if (!members.find(m => m.user_id === userId)?.vote_for) return { idle: true };
@@ -70,7 +77,7 @@ export async function POST(request: Request, { params }: Ctx) {
       }
       if (room.status === "relay") {
         const bot = relayTurn(room, members);
-        if (!bot?.is_bot) return { idle: true };
+        if (!bot?.is_bot) { await tx`UPDATE game_rooms SET bot_run_until=0 WHERE id=${id}`; return { idle:true }; }
         const last = room.turn_index >= members.length - 1;
         if (last) {
           await tx`INSERT INTO relay_entries(room_id,turn_index,user_id,bot_id,kind,word,created_at)
@@ -83,29 +90,35 @@ export async function POST(request: Request, { params }: Ctx) {
         const base = previous?.drawing ? safeStrokes(JSON.parse(previous.drawing)) ?? [] : [];
         const drawing = testBotStrokes(room.seed_word, bots.indexOf(bot), base);
         return { draw: { botId: bot.user_id, drawing, aspect: previous?.drawing_aspect ?? 500 / 340,
-          roomStatus: "relay", turnIndex: room.turn_index } };
+          roomStatus: "relay", roundId: room.round_id, turnIndex: room.turn_index } };
       }
       return { idle: true };
     });
     if ("error" in outcome && outcome.error) return roomError(outcome.error, outcome.status || 400);
     if ("draw" in outcome && outcome.draw) {
-      const { botId, drawing, aspect, roomStatus, turnIndex } = outcome.draw;
-      // Commit each short frame separately: database Broadcast emits to actual subscribers.
-      // Holding all frames in one transaction would only release them simultaneously.
+      const { botId, drawing, aspect, roomStatus, roundId, turnIndex } = outcome.draw;
       const baseline = roomStatus === "relay" ? drawing.slice(0, -3) : [];
-      await sql`SELECT realtime.send(${JSON.stringify({ userId: botId, strokes: baseline, aspect })}::jsonb,
-        'snapshot',${`ye-room-art:${id}`},true)`;
+      const topic=artTopic(id,roundId,turnIndex);
+      // A bounded checkpoint remains available even when Realtime is unavailable.
       for (let index = baseline.length; index < drawing.length; index++) {
-        await sql`SELECT realtime.send(${JSON.stringify({ userId: botId, stroke: drawing[index], index, aspect })}::jsonb,
-          'stroke',${`ye-room-art:${id}`},true)`;
-        await new Promise(resolve => setTimeout(resolve, 210));
+        for (const fraction of [.5,1]) {
+          const complete=fraction===1;
+          const frame={userId:botId,roundId,turnIndex,version:Date.now()*1000,
+            strokes:drawing.slice(0,complete?index+1:index),
+            active:complete?null:{...drawing[index],points:drawing[index].points.slice(0,Math.max(1,Math.ceil(drawing[index].points.length*fraction)))},aspect};
+          await persistLiveFrame(sql,id,frame);
+          try { await sql`SELECT realtime.send(${sql.json(frame)},'snapshot',${topic},true)`; }
+          catch(error){ console.warn("Bot art Broadcast unavailable; checkpoint retained", error instanceof Error ? error.message : "unknown"); }
+          await new Promise(resolve=>setTimeout(resolve,350));
+        }
       }
       await sql.begin(async tx => {
-        const [room] = await tx<Room[]>`SELECT id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,
+        const [room] = await tx<Room[]>`SELECT round_id,state_version::text,id,host_user_id,title,game_type,visibility,test_mode,status,seed_word,odd_word,
           odd_user_id,guesser_user_id,winner,phase_ends_at::text,turn_index,expires_at::text,created_at::text
           FROM game_rooms WHERE id=${id} FOR UPDATE`;
         if (!room || !room.test_mode || room.host_user_id !== userId || room.status !== roomStatus
-          || roomStatus === "relay" && room.turn_index !== turnIndex) return;
+          || room.round_id !== roundId || room.turn_index !== turnIndex) return;
+        await tx`UPDATE game_rooms SET bot_run_until=0 WHERE id=${id}`;
         const members = await roomMembers(tx, id);
         if (roomStatus === "drawing") {
           const bot = members.find(m => m.user_id === botId && m.is_bot);

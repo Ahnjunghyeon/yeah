@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { RoomPresence } from "@/components/room-presence";
 import { ProfileMenu } from "@/components/profile-menu";
 import { SiteFooter } from "@/components/site-footer";
 import { ScrollAwareHeader } from "@/components/scroll-aware-header";
@@ -23,5 +24,5 @@ export const preferredRegion = "icn1";
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
-  return <html lang="ko" data-ui-style="glass"><body>{children}<ProfileMenu name={user ? displayName(user) : undefined} image={user ? profileImage(user) ?? undefined : undefined} /><PreferencesBoot /><ScrollAwareHeader /><SiteFooter /></body></html>;
+  return <html lang="ko" data-ui-style="glass"><body><RoomPresence key={user?.id??"anonymous"} userId={user?.id??null}>{children}<ProfileMenu name={user ? displayName(user) : undefined} image={user ? profileImage(user) ?? undefined : undefined} /><PreferencesBoot /><ScrollAwareHeader /><SiteFooter /></RoomPresence></body></html>;
 }
