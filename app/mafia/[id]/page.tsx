@@ -1,3 +1,6 @@
 import { redirect } from "next/navigation";
 
-export default function PreviousRoomPage() { redirect("/rooms"); }
+export default async function PreviousRoomPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  redirect(`/rooms/${encodeURIComponent(id)}`);
+}

@@ -9,6 +9,6 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
   const { game } = await searchParams;
   if (!await currentRoomUserId()) redirect(`/login?next=${encodeURIComponent(game === "relay" ? "/rooms?game=relay" : "/rooms?game=mafia")}`);
   return <div className="app-shell landing-shell mafia-shell"><SubpageHeader backHref="/games" backLabel="게임 찾기" /><main className="mafia-main screen-content">
-    <RoomCreate initialGameType={game === "relay" ? "relay" : "mafia"} />
+    <RoomCreate key={game === "relay" ? "relay" : "mafia"} initialGameType={game === "relay" ? "relay" : "mafia"} />
   </main></div>;
 }

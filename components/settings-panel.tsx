@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, BookOpen, LogOut, Move, ShieldCheck } from "lucide-react";
+import { Bell, FileText, Move, ShieldCheck } from "lucide-react";
 import { defaults, readPreferences, savePreferences, type Preferences } from "@/lib/user-preferences";
+import { InvitePreference } from "@/components/room-presence";
 
 export function SettingsPanel({ name, image, email }: { name: string; image: string | null; email: string | null }) {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
@@ -23,10 +24,10 @@ export function SettingsPanel({ name, image, email }: { name: string; image: str
       <label className="settings-toggle"><Move size={19} /><span><strong>움직임 최소화</strong><small>켜면 화면이 나타나거나 버튼을 누를 때의 애니메이션이 거의 없어져요. 게임은 그대로 이용할 수 있어요.</small></span><input type="checkbox" checked={preferences.reduceMotion} onChange={event => update("reduceMotion", event.target.checked)} /></label>
       <p className="settings-help">이 설정은 지금 사용 중인 브라우저에 저장돼요.</p>
     </section>
+    <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>게임 초대</h2></div><p className="settings-help">친구가 아닌 회원도 전체방 게임에 초대할 수 있도록 허용할지 정해요.</p><InvitePreference /></section>
     <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>도움과 계정</h2></div>
-      <Link className="settings-link" href="/notifications"><BookOpen size={18} /> 알림함 보기</Link>
       <Link className="settings-link" href="/privacy"><ShieldCheck size={18} /> 개인정보처리방침</Link>
-      <form action="/auth/sign-out" method="post"><button className="settings-link settings-logout" type="submit"><LogOut size={18} /> 로그아웃</button></form>
+      <Link className="settings-link" href="/terms"><FileText size={18} /> 이용약관</Link>
     </section>
   </div>;
 }

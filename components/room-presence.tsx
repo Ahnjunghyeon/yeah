@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext,useContext,useEffect,useRef,useState,type ReactNode } from "react";
-import { BellOff, X } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 type Invitation={id:string;roomId:string;name:string;title:string};
@@ -55,5 +55,5 @@ export function RoomPresence({userId,children}:{userId:string|null;children:Reac
 export function InvitePreference(){
  const state=useContext(Context);
  if(!state.signedIn)return null;
- return <div className="invite-preference"><label><BellOff size={18}/><span>게임 초대 끄기</span><input type="checkbox" checked={state.allowed!==true} disabled={state.busy||state.allowed===null} onChange={e=>state.change(!e.target.checked)}/></label><small>해제하면 최근 접속 목록에 이름·사진이 표시되고 다른 회원의 방 초대를 받을 수 있어요.</small>{state.error&&<p role="alert">{state.error}</p>}</div>;
+ return <div className="invite-preference"><label><Bell size={18}/><span>게임 초대 허용</span><input type="checkbox" checked={state.allowed===true} disabled={state.busy||state.allowed===null} onChange={e=>state.change(e.target.checked)}/></label><small>켜면 최근 접속 중인 회원 목록에 이름과 사진이 표시되고, 게임 초대를 받을 수 있어요.</small>{state.error&&<p role="alert">{state.error}</p>}</div>;
 }

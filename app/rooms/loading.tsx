@@ -2,7 +2,7 @@ import { SubpageHeader } from "@/components/subpage-header";
 
 export default function RoomsLoading() {
   return <div className="app-shell landing-shell mafia-shell">
-    <SubpageHeader backHref="/" backLabel="홈" />
+    <SubpageHeader backHref="/games" backLabel="게임 찾기" />
     <main className="mafia-main screen-content">
       <section className="clay-surface mafia-panel room-loading" role="status" aria-live="polite">
         <div className="room-loading-icon" aria-hidden="true" />

@@ -402,3 +402,33 @@ html[data-ui-style="glass"] .game-loading-card { height:175px;border-radius:20px
 }
 @media (prefers-reduced-motion:reduce) { html[data-ui-style="glass"] :is(.landing-main,.login-main,.account-content,.main-wrap,.mafia-main,.game-loading-line,.game-loading-card) { animation:none; } }
 html[data-ui-style="glass"][data-reduce-motion="true"] :is(.landing-main,.login-main,.account-content,.main-wrap,.mafia-main,.game-loading-line,.game-loading-card) { animation:none; }
+
+/* Consolidated discovery flow: a short home preview and one full room finder. */
+html[data-ui-style="glass"] .room-browser-preview { margin-top:28px; }
+html[data-ui-style="glass"] .room-browser-preview .room-board-head h2 { font-size:clamp(20px,2.6vw,26px); }
+html[data-ui-style="glass"] .room-browser-preview .room-list-item { padding:11px 14px; }
+html[data-ui-style="glass"] .room-all-games-link { display:inline-flex;align-items:center;gap:5px;min-height:42px;padding:0 12px;border-radius:12px;background:var(--surface-accent);color:var(--g-accent-ink);font-size:13px;font-weight:800;text-decoration:none;white-space:nowrap; }
+html[data-ui-style="glass"] .room-game-tabs { margin-top:4px; }
+html[data-ui-style="glass"] .room-filter-anchor { display:block;position:relative;top:-100px;height:0;visibility:hidden; }
+html[data-ui-style="glass"] .room-guest-note { margin:12px 0 0;color:var(--text-secondary);font-size:12px;text-align:right; }
+html[data-ui-style="glass"] .room-guest-note a { color:var(--g-accent-ink);font-weight:800; }
+html[data-ui-style="glass"] .room-login-hint { display:block;margin-top:8px;color:var(--text-secondary);font-size:12px; }
+html[data-ui-style="glass"] .room-test-disclosure { margin-top:20px;border-top:1px solid var(--border-subtle); }
+html[data-ui-style="glass"] .room-test-disclosure>summary { display:flex;align-items:center;gap:8px;min-height:48px;color:var(--text-secondary);font-size:13px;font-weight:750;cursor:pointer;list-style:none; }
+html[data-ui-style="glass"] .room-test-disclosure>summary::-webkit-details-marker { display:none; }
+html[data-ui-style="glass"] .room-test-disclosure>summary::after { content:"＋";margin-left:auto;font-size:16px; }
+html[data-ui-style="glass"] .room-test-disclosure[open]>summary::after { content:"−"; }
+html[data-ui-style="glass"] .room-test-list { grid-template-columns:1fr;gap:8px;margin:0 0 12px; }
+html[data-ui-style="glass"] .room-test-list .room-test-entry { padding:11px 13px; }
+html[data-ui-style="glass"] .room-test-list .room-test-entry strong { font-size:13px; }
+html[data-ui-style="glass"] .room-test-list .room-test-entry small { font-size:11px; }
+html[data-ui-style="glass"] .invite-preference { margin:12px 0 0;padding:0;border:0;border-radius:0;background:transparent; }
+html[data-ui-style="glass"] .settings-panel>.invite-preference { margin-top:0;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--surface-control); }
+html[data-ui-style="glass"] .settings-panel>.settings-help { margin:0 0 10px; }
+@media (max-width:768px) {
+  html[data-ui-style="glass"] .room-browser-preview .room-board-head { align-items:center; }
+  html[data-ui-style="glass"] .room-browser-preview .room-board-actions { margin-left:auto; }
+  html[data-ui-style="glass"] .room-browser-preview .room-list-item { gap:9px;padding:10px; }
+  html[data-ui-style="glass"] .room-browser-preview .room-list-icon { width:40px;height:40px; }
+  html[data-ui-style="glass"] .room-browser-full .room-create-link { display:none; }
+}
