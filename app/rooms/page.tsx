@@ -5,9 +5,10 @@ import { SubpageHeader } from "@/components/subpage-header";
 
 export const metadata = { title: "새 게임 방 만들기 | 예?" };
 
-export default async function RoomsPage() {
-  if (!await currentRoomUserId()) redirect("/login?next=/rooms");
-  return <div className="app-shell landing-shell mafia-shell"><SubpageHeader backHref="/" backLabel="홈" /><main className="mafia-main screen-content">
-    <RoomCreate />
+export default async function RoomsPage({ searchParams }: { searchParams: Promise<{ game?: string }> }) {
+  const { game } = await searchParams;
+  if (!await currentRoomUserId()) redirect(`/login?next=${encodeURIComponent(game === "relay" ? "/rooms?game=relay" : "/rooms?game=mafia")}`);
+  return <div className="app-shell landing-shell mafia-shell"><SubpageHeader backHref="/games" backLabel="게임 찾기" /><main className="mafia-main screen-content">
+    <RoomCreate key={game === "relay" ? "relay" : "mafia"} initialGameType={game === "relay" ? "relay" : "mafia"} />
   </main></div>;
 }

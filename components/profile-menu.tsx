@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Bell, Bookmark, ChevronDown, LogIn, LogOut, UserRound, Settings2, History, UsersRound } from "lucide-react";
+import { Bell, ChevronDown, LogIn, LogOut, UserRound, Settings2 } from "lucide-react";
 import { readPreferences } from "@/lib/user-preferences";
 
 export function ProfileMenu({ name, image }: { name?: string; image?: string }) {
@@ -53,9 +53,6 @@ export function ProfileMenu({ name, image }: { name?: string; image?: string }) 
     {open && <div className="profile-dropdown" id="profile-dropdown" role="menu" aria-label="계정 메뉴">
       <div className="profile-dropdown-head"><strong>{name}님</strong><small>계정 메뉴</small></div>
       <Link role="menuitem" href="/account" onClick={() => setOpen(false)}><UserRound size={17} /> 마이페이지</Link>
-      <Link role="menuitem" href="/records" onClick={() => setOpen(false)}><History size={17} /> 내 기록</Link>
-      <Link role="menuitem" href="/keeps" onClick={() => setOpen(false)}><Bookmark size={17} /> 킵 보관함</Link>
-      <Link role="menuitem" href="/friends" onClick={() => setOpen(false)}><UsersRound size={17} /> 내 친구</Link>
       <Link role="menuitem" href="/notifications" onClick={() => setOpen(false)}><Bell size={17} /> 알림 {showBadge && unread > 0 && <span className="menu-unread">{unread > 9 ? "9+" : unread}</span>}</Link>
       <Link role="menuitem" href="/settings" onClick={() => setOpen(false)}><Settings2 size={17} /> 설정</Link>
       <form action="/auth/sign-out" method="post"><button role="menuitem" type="submit"><LogOut size={17} /> 로그아웃</button></form>

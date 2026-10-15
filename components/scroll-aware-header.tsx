@@ -7,15 +7,12 @@ export function ScrollAwareHeader() {
   const pathname = usePathname();
 
   useEffect(() => {
-    const header = document.querySelector<HTMLElement>("header.topbar");
-    const profile = document.querySelector<HTMLElement>(".global-profile");
-    const targets = [header, profile].filter((item): item is HTMLElement => Boolean(item));
-    if (!targets.length) return;
-
     const media = window.matchMedia("(max-width: 700px)");
     let lastDirectionY = window.scrollY;
     let frame = 0;
-    const setHidden = (hidden: boolean) => targets.forEach((target) => target.classList.toggle("scroll-ui-hidden", hidden));
+    // Keep scroll state on the persistent document root. Changing a page header's
+    // className directly can race with hydration when a new route is streamed in.
+    const setHidden = (hidden: boolean) => document.documentElement.toggleAttribute("data-scroll-ui-hidden", hidden);
 
     const reset = () => {
       lastDirectionY = window.scrollY;

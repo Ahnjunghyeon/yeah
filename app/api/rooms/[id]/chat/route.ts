@@ -6,6 +6,7 @@ import { roomDb, roomError, validRoomId } from "@/lib/rooms";
 import { socialApiError } from "@/lib/social-api-error";
 
 export const runtime = "nodejs";
+export const preferredRegion = "icn1";
 type Ctx = { params: Promise<{ id: string }> };
 const headers = { "Cache-Control": "no-store" };
 
@@ -15,10 +16,11 @@ export async function POST(request: Request, { params }: Ctx) {
     if (!userId) return roomError("로그인 후 채팅할 수 있어요.", 401);
     if (!validRoomId(id)) return roomError("방을 찾을 수 없어요.", 404);
     if (Number(request.headers.get("content-length")) > 1024) return roomError("메시지가 너무 길어요.", 413);
-    const body = await request.json().catch(() => null) as { text?: unknown; roundId?: unknown; kind?: unknown } | null;
+    const body = await request.json().catch(() => null) as { text?: unknown; roundId?: unknown; kind?: unknown; typing?: unknown; clientId?: unknown } | null;
+    const typing = body?.typing === true;
     const text = typeof body?.text === "string" ? body.text.trim() : "";
-    if (!text || text.length > 140 || /[\p{Cc}\p{Cf}]/u.test(text)) return roomError("140자 이내로 입력해 주세요.");
-    if (!["lobby", "mafia", "relay"].includes(String(body?.kind))) return roomError("채팅 단계를 확인해 주세요.");
+    if (!typing && (!text || text.length > 140 || /[\p{Cc}\p{Cf}]/u.test(text))) return roomError("140자 이내로 입력해 주세요.");
+    if (!["lobby", "mafia", "relay", "result"].includes(String(body?.kind))) return roomError("채팅 단계를 확인해 주세요.");
     const room = await liveContext(id, userId);
     if (!room) return roomError("참여한 방에서만 채팅할 수 있어요.", 403);
     if (body?.roundId !== room.round_id) return roomError("새 게임이 시작됐어요. 다시 입력해 주세요.", 409);
@@ -26,6 +28,7 @@ export async function POST(request: Request, { params }: Ctx) {
     const kind = body.kind as RoomChatKind;
     const allowed = kind === "lobby" && room.status === "waiting"
       || kind === "mafia" && room.game_type === "mafia" && room.status === "drawing" && room.own_drawing !== null
+      || kind === "result" && room.status === "finished"
       || kind === "relay" && room.game_type === "relay" && room.status === "relay"
         && room.guesser_user_id !== userId && await (async () => {
           const [count] = await roomDb()<{ total: number }[]>`SELECT
@@ -36,6 +39,10 @@ export async function POST(request: Request, { params }: Ctx) {
     if (!allowed) return roomError("지금은 채팅할 수 없는 단계예요.", 403);
 
     const sql = roomDb();
+    if (typing) {
+      await sql`SELECT realtime.send(${sql.json({ userId, roundId: room.round_id, turnIndex: room.turn_index, kind })},'typing',${roomChatTopic(id, room.round_id, kind)},true)`;
+      return Response.json({ ok: true }, { headers });
+    }
     const now = Date.now();
     const admitted = await sql`INSERT INTO room_chat_cooldowns(room_id,user_id,last_sent_at)
       VALUES (${id},${userId},${now}) ON CONFLICT(room_id,user_id)
@@ -43,7 +50,8 @@ export async function POST(request: Request, { params }: Ctx) {
       WHERE room_chat_cooldowns.last_sent_at <= ${now - 800} RETURNING room_id`;
     if (!admitted.length) return roomError("잠깐만요. 메시지는 잠시 간격을 두고 보내 주세요.", 429);
 
-    const message = { id: randomUUID(), userId, text, roundId: room.round_id, turnIndex: room.turn_index, kind };
+    const message = { id: typeof body?.clientId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.clientId)
+      ? body.clientId : randomUUID(), userId, text, roundId: room.round_id, turnIndex: room.turn_index, kind };
     await sql`SELECT realtime.send(${sql.json(message)},'message',${roomChatTopic(id, room.round_id, kind)},true)`;
     return Response.json({ message }, { headers });
   } catch (error) { return socialApiError("room chat POST", error); }

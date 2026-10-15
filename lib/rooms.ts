@@ -183,6 +183,17 @@ export async function advance(tx: TransactionSql, room: Room, members: Member[])
     await tx`UPDATE game_rooms SET status='voting',phase_ends_at=${now + VOTE_TIME} WHERE id=${room.id}`;
   }
   if (room.status === "voting" && (Number(room.phase_ends_at) <= now || members.every(m => m.vote_for !== null))) {
+    if (Number(room.phase_ends_at) <= now) {
+      for (const member of members) {
+        if (member.vote_for) continue;
+        const candidates = members.filter(candidate => candidate.user_id !== member.user_id);
+        if (!candidates.length) continue;
+        const targetId = candidates[randomInt(candidates.length)].user_id;
+        member.vote_for = targetId;
+        if (member.is_bot) await tx`UPDATE room_test_bots SET vote_for=${targetId} WHERE room_id=${room.id} AND bot_id=${member.user_id}`;
+        else await tx`UPDATE game_members SET vote_for=${targetId} WHERE room_id=${room.id} AND user_id=${member.user_id}`;
+      }
+    }
     room.status = "finished";
     room.winner = mafiaWinner(members, room.odd_user_id!);
     room.phase_ends_at = null;

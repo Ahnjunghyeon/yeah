@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { StrokeArt } from "@/components/drawing-board";
 import { DrawingStreamPlaceholder } from "@/components/drawing-stream-placeholder";
 import type { Stroke } from "@/lib/game";
@@ -16,7 +16,7 @@ export type RoomArt = {
   label: string;
 };
 
-export function RoomArtGallery({
+export const RoomArtGallery = memo(function RoomArtGallery({
   items,
   onItemSelect,
   actionSelectedId,
@@ -32,14 +32,14 @@ export function RoomArtGallery({
   const art = items.find(item => item.id === selected) ?? items[0];
   if (!art) return <p className="mafia-notice">아직 표시할 그림이 없어요.</p>;
   const activeIndex = items.findIndex(item => item.id === art.id);
-  const selectItem = (id: string) => {
+  const selectItem = (id: string, selectAction = true) => {
     setSelected(id);
-    if (!actionDisabledIds.includes(id)) onItemSelect?.(id);
+    if (selectAction && !actionDisabledIds.includes(id)) onItemSelect?.(id);
   };
   const selectByOffset = (offset: number) => {
     if (items.length < 2) return;
     const next = (activeIndex + offset + items.length) % items.length;
-    selectItem(items[next].id);
+    selectItem(items[next].id, false);
   };
 
   return <div className="room-art-viewer">
@@ -58,6 +58,7 @@ export function RoomArtGallery({
       })}
     </div>
     <div className="room-art-caption" aria-live="polite"><strong>{art.name}</strong><span>{art.label} · {activeIndex + 1}/{items.length}</span></div>
+    {onItemSelect && <p className="room-art-timeout-note">시간 내에 선택하지 않으면 랜덤으로 선택됩니다.</p>}
     <div className="room-art-canvas" role="group" aria-roledescription="그림 갤러리"
       aria-label={`${art.name}의 그림. 좌우로 밀어 다른 그림을 볼 수 있어요.`}
       onTouchStart={event => { const touch = event.touches[0]; touchStart.current = { x: touch.clientX, y: touch.clientY }; }}
@@ -78,4 +79,4 @@ export function RoomArtGallery({
       </>}
     </div>
   </div>;
-}
+});

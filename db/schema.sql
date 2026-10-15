@@ -197,3 +197,10 @@ CREATE TABLE IF NOT EXISTS public.room_chat_cooldowns (
   PRIMARY KEY(room_id,user_id)
 );
 ALTER TABLE public.room_chat_cooldowns ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS public.room_reaction_cooldowns (
+  room_id TEXT NOT NULL REFERENCES public.game_rooms(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.user_profiles(user_id) ON DELETE CASCADE,
+  last_sent_at BIGINT NOT NULL,
+  PRIMARY KEY(room_id,user_id)
+);
+ALTER TABLE public.room_reaction_cooldowns ENABLE ROW LEVEL SECURITY;

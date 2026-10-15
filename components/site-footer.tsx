@@ -8,7 +8,7 @@ export function SiteFooter() {
         <div className="site-footer-intro">
           <Link href="/" className="site-footer-brand" aria-label="예? 홈"><span className="site-footer-brand-mark"><img src="/images/yoiyoi-logo.png" alt="" /></span><span>예?</span></Link>
           <span className="site-footer-divider" aria-hidden="true" />
-          <p>친구에게 문제 하나 던져보세요.</p>
+          <p>친구와 실시간 그림 게임을 즐겨보세요.</p>
         </div>
         <nav className="site-footer-legal" aria-label="서비스 안내">
           <Link href="/privacy">개인정보처리방침</Link>

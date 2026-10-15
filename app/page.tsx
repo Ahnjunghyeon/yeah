@@ -1,10 +1,9 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Bookmark } from "lucide-react";
+import { ArrowRight, UsersRound } from "lucide-react";
+import { GameIcon } from "@/components/game-icon";
 import { LandingMiniQuiz } from "@/components/landing-mini-quiz";
-import { InvitePreference } from "@/components/room-presence";
 import { RoomBrowser } from "@/components/room-browser";
-import { LandingCursorField } from "@/components/landing-cursor-field";
 
 export default function Home() {
   return <div className="app-shell landing-shell home-shell" data-ui-style="clay-pistachio">
@@ -15,22 +14,25 @@ export default function Home() {
     <main className="landing-main screen-content">
       <section className="clay-hero landing-hero" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
-          <h1 id="landing-title">친구한테 문제 하나<br /><em>던져볼까요?</em></h1>
-          <p>단어를 정하거나 그림을 그려 보세요.<br />링크 하나면 친구도 바로 도전할 수 있어요.</p>
+          <span className="game-first-kicker"><UsersRound size={16} aria-hidden="true" /> 친구들과 실시간 그림 게임</span>
+          <h1 id="landing-title">그림으로 속이고,<br /><em>이어서 맞혀봐요.</em></h1>
+          <p>그림 마피아에서 다른 단어를 받은 친구를 찾고,<br />이어그리기에서 한 그림을 함께 완성해요.</p>
           <div className="landing-actions">
-            <Link className="clay-primary landing-primary" href="/create">문제 만들기 <ArrowRight size={18} aria-hidden="true" /></Link>
+            <Link className="clay-primary landing-primary" href="/games">게임 시작 <ArrowRight size={18} aria-hidden="true" /></Link>
           </div>
-          <p className="landing-save-note"><Bookmark size={15} aria-hidden="true" /> 로그인하면 내가 낸 문제와 맞힌 기록을 보고, 마음에 드는 문제를 킵할 수 있어요.</p>
+          <p className="landing-save-note">열린 방은 둘러볼 수 있어요. 참여하거나 방을 만들려면 로그인해 주세요.</p>
         </div>
-        <div className="landing-visual mini-quiz-wrap">
-          <LandingCursorField />
-          <LandingMiniQuiz />
+        <div className="game-first-visual" aria-label="그림 게임 두 가지">
+          <Link href="/games#rooms-mafia" className="game-first-tile game-first-mafia"><GameIcon name="mafia" size={76} /><span><strong>그림 마피아</strong><small>그림 속 다른 단어를 찾아요</small></span><ArrowRight size={18} aria-hidden="true" /></Link>
+          <Link href="/games#rooms-relay" className="game-first-tile game-first-relay"><GameIcon name="relay" size={76} /><span><strong>그림 이어맞추기</strong><small>한 그림을 함께 완성해요</small></span><ArrowRight size={18} aria-hidden="true" /></Link>
         </div>
       </section>
 
-      <InvitePreference />
-      <RoomBrowser />
-      <p className="landing-footnote">혼자 문제를 내고 싶다면 위의 문제 만들기를, 함께 놀고 싶다면 열린 방을 골라 보세요.</p>
+      <RoomBrowser variant="preview" />
+      <section className="home-quiz-preview" aria-labelledby="home-quiz-title">
+        <div className="home-preview-copy"><h2 id="home-quiz-title">단어 퀴즈도 가볍게 풀어볼까요?</h2><p>예?의 기존 퀴즈 기능을 체험하고 친구에게 문제를 내보세요.</p><Link href="/create">단어·그림 퀴즈 만들기 <ArrowRight size={16} aria-hidden="true" /></Link></div>
+        <div className="landing-visual mini-quiz-wrap"><LandingMiniQuiz /></div>
+      </section>
     </main>
 
   </div>;

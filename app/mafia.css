@@ -100,6 +100,7 @@ html[data-reduce-motion=true] :is(.room-dialog,.room-dialog-overlay,.room-art-ta
 .mafia-voting-panel .room-art-viewer{margin-top:12px}
 .room-reaction-box{margin:14px 0 4px;padding:12px;border:1px solid #e7dced;border-radius:16px;background:#ffffff91}
 .room-reaction-box>p{margin:0 0 8px;color:#796a86;font-size:11px;text-align:center}
+.room-reaction-box .room-reaction-error{margin:9px 0 0;color:#a04566;font-size:11px;line-height:1.45}
 .room-reaction-buttons{display:flex;justify-content:center;gap:8px}
 .room-reaction-buttons button{display:grid;place-items:center;width:42px;height:42px;border:1px solid #e5d9ef;border-radius:14px;background:#fff;color:inherit;font-size:21px;transition:transform .16s,background-color .16s,border-color .16s}
 .room-reaction-buttons button:hover{transform:translateY(-2px) scale(1.04);border-color:#c3acd9;background:#f8f2ff}
@@ -116,5 +117,11 @@ html[data-reduce-motion=true] .room-floating-reaction{animation:none;opacity:1;t
 .mafia-role-tag.is-mafia{border-color:#ecc4d2;background:linear-gradient(125deg,#ffeff4,#fff8f9);color:#902f56}
 .room-phase-chat{margin-top:24px}.room-lobby .room-phase-chat{margin-top:22px}
 .room-phase-chat .room-chat-error{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:11px 0 0;color:#9b365b;font-size:12px}
+.mafia-room-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}.mafia-room-head-actions .mafia-timer{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;font-size:16px;white-space:nowrap}.mafia-room-head .room-head-leave{min-height:38px;padding:7px 10px;font-size:12px}
+.room-art-timeout-note{margin:0 2px 8px;color:#8a7b94;font-size:11px;line-height:1.4}
+.room-chat-quick-emojis{display:flex;gap:6px;margin:7px 0}.room-chat-quick-emojis button{display:grid;place-items:center;width:34px;height:32px;border:1px solid #e4d9ec;border-radius:10px;background:#fff;color:inherit;font-size:18px;cursor:pointer}.room-chat-quick-emojis button:disabled{opacity:.45;cursor:default}
+.room-phase-chat .room-typing>span{display:flex;align-items:center;gap:3px;min-width:28px}.room-phase-chat .room-typing i{width:5px;height:5px;border-radius:50%;background:#947ab0;animation:room-typing-pulse .85s ease-in-out infinite alternate}.room-phase-chat .room-typing i:nth-child(2){animation-delay:.15s}.room-phase-chat .room-typing i:nth-child(3){animation-delay:.3s}@keyframes room-typing-pulse{to{opacity:.35;transform:translateY(-3px)}}
+.room-result-chat{margin-top:12px;padding-top:11px;border-top:1px solid #ebe4f0}.room-result-chat>p{margin:0 0 7px;font-size:11px}.room-result-chat .relay-chat-list{max-height:112px;min-height:54px;padding:8px}.room-result-chat form{display:flex;gap:6px}.room-result-chat form input{min-width:0;flex:1}.room-close-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 12px;border:1px solid #e6c9d1;border-radius:12px;background:#fff7f8;color:#9a3c5d;font:inherit;font-size:12px;font-weight:800;cursor:pointer}.room-dialog-footer{display:flex;justify-content:flex-end;padding-top:12px;margin-top:12px;border-top:1px solid #ece5f0}.room-result-footer>.room-close-action{margin-top:8px}
+@media(max-width:600px){.mafia-room-head{gap:8px}.mafia-room-head-actions{gap:5px}.mafia-room-head-actions .mafia-timer{font-size:13px;padding:6px 8px}.mafia-room-head .room-head-leave{min-height:34px;padding:6px 8px}.mafia-room-head .room-head-leave span{font-size:11px}.room-result-chat .relay-chat-list{max-height:95px}}
 .room-chat-error button{flex:none;border:1px solid #e0bdcf;border-radius:10px;padding:6px 9px;background:#fff7fa;color:#8c3156;font:inherit;cursor:pointer}
 @media(max-width:600px){.mafia-role-tag{padding:13px 14px}.room-phase-chat{padding:14px}.room-phase-chat .relay-chat-list{max-height:160px}}

@@ -5,10 +5,10 @@ import { useState, type FormEvent } from "react";
 import { Eye, FlaskConical, LockKeyhole } from "lucide-react";
 import { GameIcon } from "@/components/game-icon";
 
-export function RoomCreate() {
+export function RoomCreate({ initialGameType = "mafia" }: { initialGameType?: "mafia" | "relay" }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [gameType, setGameType] = useState<"mafia" | "relay">("mafia");
+  const [gameType, setGameType] = useState<"mafia" | "relay">(initialGameType);
   const [visibility, setVisibility] = useState<"public" | "friends">("public");
   const [testMode, setTestMode] = useState(false);
   const [busy, setBusy] = useState(false);

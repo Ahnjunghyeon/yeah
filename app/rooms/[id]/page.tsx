@@ -24,7 +24,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
       initialError = "방 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
     }
   }
-  return <div className="app-shell landing-shell mafia-shell"><SubpageHeader backHref="/" backLabel="열린 방" /><main className="mafia-main screen-content">
+  return <div className="app-shell landing-shell mafia-shell"><SubpageHeader backHref="/games" backLabel="게임 찾기" /><main className="mafia-main screen-content">
     <GameRoom id={id} initialRoom={initialRoom} initialError={initialError} />
   </main></div>;
 }
