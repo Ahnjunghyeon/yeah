@@ -8,6 +8,7 @@ export default function RoomsLoading() {
         <div className="room-loading-icon" aria-hidden="true" />
         <div><h1>방을 준비하고 있어요</h1><p>잠시만 기다려 주세요.</p></div>
       </section>
+      <div className="room-loading-seats" aria-hidden="true"><i /><i /><i /><i /></div>
     </main>
   </div>;
 }

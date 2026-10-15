@@ -83,17 +83,71 @@ export function relayDrawingAllowed(previous: Stroke[], next: Stroke[], drawers:
     && added.reduce((sum, stroke) => sum + stroke.points.length, 0) <= 350;
 }
 
-const WORD_PAIRS = [
-  ["고양이", "호랑이"], ["강아지", "늑대"], ["사과", "토마토"], ["햄버거", "샌드위치"],
-  ["자전거", "오토바이"], ["우산", "양산"], ["수박", "참외"], ["커피", "핫초코"],
-  ["기차", "지하철"], ["바다", "호수"], ["도넛", "베이글"], ["펭귄", "오리"],
-  ["케이크", "컵케이크"], ["비행기", "헬리콥터"], ["눈사람", "허수아비"],
-  ["거북이", "달팽이"], ["딸기", "체리"],
-] as const;
+// Both words in a pair should be drawable and close enough to confuse the table.
+// Categories are used only to avoid giving the same sort of prompt each round.
+export const WORD_PAIRS: ReadonlyArray<{ category: string; words: readonly [string, string] }> = [
+  { category: "동물", words: ["고양이", "호랑이"] }, { category: "동물", words: ["강아지", "늑대"] },
+  { category: "동물", words: ["펭귄", "오리"] }, { category: "동물", words: ["거북이", "달팽이"] },
+  { category: "동물", words: ["토끼", "다람쥐"] }, { category: "동물", words: ["사자", "표범"] },
+  { category: "동물", words: ["고래", "상어"] }, { category: "동물", words: ["나비", "잠자리"] },
+  { category: "음식", words: ["도넛", "베이글"] }, { category: "음식", words: ["햄버거", "샌드위치"] },
+  { category: "음식", words: ["케이크", "컵케이크"] }, { category: "음식", words: ["피자", "파이"] },
+  { category: "음식", words: ["와플", "팬케이크"] }, { category: "음식", words: ["라면", "우동"] },
+  { category: "음식", words: ["만두", "찐빵"] }, { category: "음식", words: ["아이스크림", "빙수"] },
+  { category: "과일", words: ["수박", "참외"] }, { category: "과일", words: ["딸기", "체리"] },
+  { category: "과일", words: ["복숭아", "자두"] }, { category: "과일", words: ["레몬", "라임"] },
+  { category: "음료", words: ["커피", "핫초코"] }, { category: "음료", words: ["우유", "두유"] },
+  { category: "음료", words: ["콜라", "사이다"] }, { category: "음료", words: ["밀크셰이크", "스무디"] },
+  { category: "탈것", words: ["자전거", "오토바이"] }, { category: "탈것", words: ["기차", "지하철"] },
+  { category: "탈것", words: ["비행기", "헬리콥터"] }, { category: "탈것", words: ["버스", "트럭"] },
+  { category: "탈것", words: ["요트", "범선"] }, { category: "탈것", words: ["로켓", "우주선"] },
+  { category: "사물", words: ["우산", "양산"] }, { category: "사물", words: ["연필", "볼펜"] },
+  { category: "사물", words: ["안경", "선글라스"] }, { category: "사물", words: ["시계", "초시계"] },
+  { category: "사물", words: ["가위", "칼"] }, { category: "사물", words: ["의자", "소파"] },
+  { category: "사물", words: ["책", "노트"] }, { category: "사물", words: ["풍선", "비눗방울"] },
+  { category: "자연", words: ["바다", "호수"] }, { category: "자연", words: ["태양", "달"] },
+  { category: "자연", words: ["눈사람", "허수아비"] }, { category: "자연", words: ["화산", "산"] },
+  { category: "자연", words: ["무지개", "오로라"] }, { category: "자연", words: ["소나무", "야자수"] },
+  { category: "장소", words: ["성", "궁전"] }, { category: "장소", words: ["도서관", "서점"] },
+  { category: "장소", words: ["학교", "유치원"] }, { category: "장소", words: ["캠핑장", "놀이공원"] },
+  { category: "스포츠", words: ["축구", "농구"] }, { category: "스포츠", words: ["야구", "크리켓"] },
+  { category: "스포츠", words: ["스키", "스노보드"] }, { category: "스포츠", words: ["테니스", "배드민턴"] },
+  { category: "캐릭터", words: ["스파이더맨", "아이언맨"] }, { category: "캐릭터", words: ["짱구", "철수"] },
+  { category: "캐릭터", words: ["도라에몽", "도라미"] }, { category: "캐릭터", words: ["코난", "괴도 키드"] },
+  { category: "캐릭터", words: ["치이카와", "하치와레"] }, { category: "캐릭터", words: ["미키 마우스", "미니 마우스"] },
+  { category: "캐릭터", words: ["토토로", "고양이버스"] }, { category: "캐릭터", words: ["피카츄", "라이츄"] },
+];
 
-export function chooseWords() {
-  const pair = WORD_PAIRS[randomInt(WORD_PAIRS.length)];
-  return randomInt(2) ? [pair[1], pair[0]] : [pair[0], pair[1]];
+export async function chooseRoomWords(tx: TransactionSql, userIds: string[]) {
+  // Concurrent rooms sharing a participant must not choose against stale history.
+  for (const userId of [...new Set(userIds)].sort())
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+  const now = Date.now();
+  const usage = await tx<{ pair_key: string; category: string; used_at: string }[]>`
+    SELECT pair_key,category,MAX(used_at)::text AS used_at FROM room_word_history
+    WHERE user_id=ANY(${userIds}::uuid[]) GROUP BY pair_key,category`;
+  const pairLast = new Map<string, number>();
+  const categoryLast = new Map<string, number>();
+  for (const item of usage) {
+    const at = Number(item.used_at);
+    pairLast.set(item.pair_key, Math.max(pairLast.get(item.pair_key) ?? 0, at));
+    categoryLast.set(item.category, Math.max(categoryLast.get(item.category) ?? 0, at));
+  }
+  const key = (pair: (typeof WORD_PAIRS)[number]) => [...pair.words].sort().join("|");
+  const fresh = WORD_PAIRS.filter(pair => (pairLast.get(key(pair)) ?? 0) < now - 30 * 24 * 60 * 60 * 1000);
+  const pool = fresh.length ? fresh : WORD_PAIRS;
+  const oldestCategory = Math.min(...pool.map(pair => categoryLast.get(pair.category) ?? 0));
+  const categories = pool.filter(pair => (categoryLast.get(pair.category) ?? 0) === oldestCategory);
+  const oldestPair = Math.min(...categories.map(pair => pairLast.get(key(pair)) ?? 0));
+  const candidates = categories.filter(pair => (pairLast.get(key(pair)) ?? 0) === oldestPair);
+  const selected = candidates[randomInt(candidates.length)];
+  const pairKey = key(selected);
+  for (const userId of userIds) {
+    await tx`INSERT INTO room_word_history(user_id,pair_key,category,used_at)
+      VALUES (${userId},${pairKey},${selected.category},${now})
+      ON CONFLICT(user_id,pair_key) DO UPDATE SET used_at=excluded.used_at`;
+  }
+  return randomInt(2) ? [selected.words[1], selected.words[0]] as const : [selected.words[0], selected.words[1]] as const;
 }
 
 export function roomTitle(value: unknown) {
@@ -129,6 +183,17 @@ export async function advance(tx: TransactionSql, room: Room, members: Member[])
     await tx`UPDATE game_rooms SET status='voting',phase_ends_at=${now + VOTE_TIME} WHERE id=${room.id}`;
   }
   if (room.status === "voting" && (Number(room.phase_ends_at) <= now || members.every(m => m.vote_for !== null))) {
+    if (Number(room.phase_ends_at) <= now) {
+      for (const member of members) {
+        if (member.vote_for) continue;
+        const candidates = members.filter(candidate => candidate.user_id !== member.user_id);
+        if (!candidates.length) continue;
+        const targetId = candidates[randomInt(candidates.length)].user_id;
+        member.vote_for = targetId;
+        if (member.is_bot) await tx`UPDATE room_test_bots SET vote_for=${targetId} WHERE room_id=${room.id} AND bot_id=${member.user_id}`;
+        else await tx`UPDATE game_members SET vote_for=${targetId} WHERE room_id=${room.id} AND user_id=${member.user_id}`;
+      }
+    }
     room.status = "finished";
     room.winner = mafiaWinner(members, room.odd_user_id!);
     room.phase_ends_at = null;

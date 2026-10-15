@@ -180,3 +180,27 @@ CREATE TABLE IF NOT EXISTS public.room_live_drawings (
   PRIMARY KEY(room_id,actor_id)
 );
 ALTER TABLE public.room_live_drawings ENABLE ROW LEVEL SECURITY;
+
+-- Bounded prompt history: one row per person and pair, updated after each played round.
+CREATE TABLE IF NOT EXISTS public.room_word_history (
+  user_id UUID NOT NULL REFERENCES public.user_profiles(user_id) ON DELETE CASCADE,
+  pair_key TEXT NOT NULL,
+  category TEXT NOT NULL,
+  used_at BIGINT NOT NULL,
+  PRIMARY KEY(user_id,pair_key)
+);
+ALTER TABLE public.room_word_history ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS public.room_chat_cooldowns (
+  room_id TEXT NOT NULL REFERENCES public.game_rooms(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.user_profiles(user_id) ON DELETE CASCADE,
+  last_sent_at BIGINT NOT NULL,
+  PRIMARY KEY(room_id,user_id)
+);
+ALTER TABLE public.room_chat_cooldowns ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS public.room_reaction_cooldowns (
+  room_id TEXT NOT NULL REFERENCES public.game_rooms(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES public.user_profiles(user_id) ON DELETE CASCADE,
+  last_sent_at BIGINT NOT NULL,
+  PRIMARY KEY(room_id,user_id)
+);
+ALTER TABLE public.room_reaction_cooldowns ENABLE ROW LEVEL SECURITY;

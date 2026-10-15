@@ -8,18 +8,19 @@ import { Bot, Check, Clock3, FlaskConical, LockKeyhole, Power, Send, UsersRound,
 import { GameIcon } from "@/components/game-icon";
 import { DrawingBoard, StrokeArt } from "@/components/drawing-board";
 import { RoomArtGallery } from "@/components/room-art-gallery";
-import { RoomResultDialog } from "@/components/room-result-dialog";
+import { DrawingStreamPlaceholder } from "@/components/drawing-stream-placeholder";
+import { RoomResultDialog, type RoomReaction } from "@/components/room-result-dialog";
 import { RoomInvites } from "@/components/room-invites";
 import type { Stroke } from "@/lib/game";
 import { createClient } from "@/lib/supabase/browser";
-import { artTopic, frameMatches, isOlderRoom } from "@/lib/room-protocol";
+import { artTopic, frameMatches, isOlderRoom, roomChatTopic, roomReactionTopic, type RoomChatKind } from "@/lib/room-protocol";
 import type { LiveFrame } from "@/lib/room-live";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 type Member = { id: string; nickname: string; profileImage: string | null; isHost: boolean; isBot: boolean; ready: boolean; submitted: boolean; voted: boolean; drawing: Stroke[] | null; drawingAspect: number | null; voteFor: string | null };
 type LiveDrawing = { version?: number; strokes: Stroke[]; active: Stroke | null; aspect: number };
 type ArtPayload = { roundId?: unknown; turnIndex?: unknown; version?: unknown; active?: unknown; userId?: unknown; strokes?: unknown; stroke?: unknown; index?: unknown; aspect?: unknown };
-type ChatMessage = { id: string; userId: string; text: string };
+type ChatMessage = { id: string; userId: string; text: string; roundId: string; turnIndex: number; kind: RoomChatKind };
 function validStroke(value: unknown): value is Stroke {
   if (!value || typeof value !== "object") return false;
   const s = value as Stroke;
@@ -29,13 +30,30 @@ function validStroke(value: unknown): value is Stroke {
     && s.points.every(p => Array.isArray(p) && p.length === 2 && p.every(n => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1))
     && (!s.pressures || (Array.isArray(s.pressures) && s.pressures.length === s.points.length && s.pressures.every(n => Number.isFinite(n) && n >= 0 && n <= 1)));
 }
+function realtimeErrorDetails(error: unknown) {
+  if (!error || typeof error !== "object") return error == null ? null : { message: String(error).slice(0, 180) };
+  const value = error as { name?: unknown; message?: unknown; code?: unknown; status?: unknown; cause?: unknown };
+  const cause = value.cause && typeof value.cause === "object" ? value.cause as { name?: unknown; message?: unknown; code?: unknown; status?: unknown } : null;
+  return {
+    ...(typeof value.name === "string" ? { name: value.name } : {}),
+    ...(typeof value.code === "string" ? { code: value.code } : {}),
+    ...(typeof value.status === "number" || typeof value.status === "string" ? { status: value.status } : {}),
+    ...(typeof value.message === "string" ? { message: value.message.slice(0, 240) } : {}),
+    ...(cause ? { cause: {
+      ...(typeof cause.name === "string" ? { name: cause.name } : {}),
+      ...(typeof cause.code === "string" ? { code: cause.code } : {}),
+      ...(typeof cause.status === "number" || typeof cause.status === "string" ? { status: cause.status } : {}),
+      ...(typeof cause.message === "string" ? { message: cause.message.slice(0, 240) } : {}),
+    } } : {}),
+  };
+}
 type Entry = { turnIndex: number; userId: string; kind: "drawing" | "guess"; word: string | null; drawing: Stroke[] | null; drawingAspect: number };
 export type RoomState = {
   id: string; roundId: string; stateVersion: number; title: string; gameType: "mafia" | "relay"; visibility: "public" | "friends"; testMode: boolean;
   status: "waiting" | "drawing" | "voting" | "relay" | "finished";
   phaseEndsAt: number | null; turnIndex: number; turnName: string | null; memberCount: number;
   winner: "players" | "mafia" | null; oddUserId: string | null; commonWord: string | null; oddWord: string | null;
-  me: { id: string; nickname: string; ready: boolean; isHost: boolean; submitted: boolean; voted: boolean; word: string | null; myDrawing: Stroke[] | null; myDrawingAspect: number | null } | null;
+  me: { id: string; nickname: string; ready: boolean; isHost: boolean; isMafia: boolean; submitted: boolean; voted: boolean; word: string | null; myDrawing: Stroke[] | null; myDrawingAspect: number | null } | null;
   canJoin: boolean; members: Member[];
   relay: { currentKind: "drawing" | "guess" | null; myTurn: boolean; isGuesser: boolean; guesserId: string | null;
     drawerCount: number; strokeLimit: number; currentDrawerId: string | null; promptWord: string | null; sharedDrawing: Stroke[] | null;
@@ -63,8 +81,18 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const [stateError, setStateError] = useState("");
   const [stateRetry, setStateRetry] = useState(0);
   const [chatConnected, setChatConnected] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const [chatRetry, setChatRetry] = useState(0);
+  const chatRetryTimer = useRef<number | null>(null);
+  const chatRetryAttempts = useRef(0);
+  const [chatSending, setChatSending] = useState(false);
   const [chatText, setChatText] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [typingUsers, setTypingUsers] = useState<Record<string, number>>({});
+  const [roomReactions, setRoomReactions] = useState<RoomReaction[]>([]);
+  const [reactionError, setReactionError] = useState("");
+  const lastReactionSent = useRef(0);
+  const lastTypingSent = useRef(0);
   const statusRef = useRef(initialRoom?.status ?? "");
   const lastFinishedPoll = useRef(0);
   const lastConnectedPoll = useRef(0);
@@ -82,8 +110,11 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const botPendingRef = useRef(false);
   const [botBusy, setBotBusy] = useState(false);
   const artLifecycle = useRef<Promise<unknown>>(Promise.resolve());
+  const pushFrameRef = useRef<() => void>(() => {});
   const activeStrokeRef = useRef<Stroke | null>(null);
   const frameVersionRef = useRef(0);
+  const lastLiveHttpSend = useRef(0);
+  const httpArtHealthy = useRef(false);
   const savedFrameRef = useRef(0);
   // Track freshness per artist. One active stream must not hide another
   // artist's stale or missing frame from the recovery poll.
@@ -93,6 +124,44 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const refreshAgain = useRef<() => void>(() => {});
   const stateLifecycle = useRef<Promise<unknown>>(Promise.resolve());
   const [recoveryError,setRecoveryError]=useState("");
+  const artErrorTimer = useRef<number | null>(null);
+  const stateErrorTimer = useRef<number | null>(null);
+  const recoveryErrorTimer = useRef<number | null>(null);
+  const artAutoRetryTimer = useRef<number | null>(null);
+  const artAutoRetryCount = useRef(0);
+  const actionPendingRef = useRef(false);
+  const deferArtError = useCallback((message: string) => {
+    if (artErrorTimer.current) return;
+    artErrorTimer.current = window.setTimeout(() => { setArtError(message); artErrorTimer.current = null; }, 1800);
+  }, []);
+  const clearArtError = useCallback(() => {
+    if (artErrorTimer.current) window.clearTimeout(artErrorTimer.current);
+    artErrorTimer.current = null;
+    setArtError("");
+  }, []);
+  const deferStateError = useCallback((message: string) => {
+    if (stateErrorTimer.current) return;
+    stateErrorTimer.current = window.setTimeout(() => { setStateError(message); stateErrorTimer.current = null; }, 1800);
+  }, []);
+  const clearStateError = useCallback(() => {
+    if (stateErrorTimer.current) window.clearTimeout(stateErrorTimer.current);
+    stateErrorTimer.current = null;
+    setStateError("");
+  }, []);
+  const deferRecoveryError = useCallback((message: string) => {
+    if (recoveryErrorTimer.current) window.clearTimeout(recoveryErrorTimer.current);
+    recoveryErrorTimer.current = window.setTimeout(() => { setRecoveryError(message); recoveryErrorTimer.current = null; }, 1500);
+  }, []);
+  const clearRecoveryError = useCallback(() => {
+    if (recoveryErrorTimer.current) window.clearTimeout(recoveryErrorTimer.current);
+    recoveryErrorTimer.current = null;
+    setRecoveryError("");
+  }, []);
+  useEffect(() => () => {
+    if (artErrorTimer.current) window.clearTimeout(artErrorTimer.current);
+    if (stateErrorTimer.current) window.clearTimeout(stateErrorTimer.current);
+    if (recoveryErrorTimer.current) window.clearTimeout(recoveryErrorTimer.current);
+  }, []);
   useEffect(() => { roomRef.current = room; }, [room]);
   useEffect(() => { strokesRef.current = strokes; }, [strokes]);
   useEffect(() => { aspectRef.current = aspect; }, [aspect]);
@@ -101,15 +170,15 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
       if (isOlderRoom(roomRef.current,payload)) return;
       const phase = `${payload.roundId}:${payload.status}:${payload.turnIndex}`;
       if (phase !== phaseRef.current) {
-        phaseRef.current = phase; lastArtAt.current={}; activeStrokeRef.current=null; frameVersionRef.current=0; savedFrameRef.current=0;
+        phaseRef.current = phase; lastArtAt.current={}; activeStrokeRef.current=null; frameVersionRef.current=0; savedFrameRef.current=0; httpArtHealthy.current=false;
         const base: Stroke[] = payload.gameType === "relay" && payload.status === "relay" && payload.relay?.currentKind === "drawing" ? payload.relay.sharedDrawing ?? [] : [];
         strokesRef.current = base; setStrokes(base); setLockedStrokes(base.length);
         if (payload.relay?.promptAspect) { aspectRef.current = payload.relay.promptAspect; setAspect(payload.relay.promptAspect); }
         setLiveDrawings(payload.relay?.currentDrawerId && base.length ? { [payload.relay.currentDrawerId]: { strokes: base, active: null, aspect: payload.relay.promptAspect ?? 500 / 340 } } : {});
         setGuess(""); setTarget("");
-        setChatMessages([]); setChatText("");
+        setChatMessages([]); setChatText(""); setChatError(""); setTypingUsers({}); setRoomReactions([]); setReactionError("");
         if (payload.gameType === "relay" && payload.relay?.currentKind === "drawing" && !payload.relay.myTurn && !payload.relay.isGuesser)
-          void stateChannel.current?.send({ type: "broadcast", event: "snapshot-request", payload: {} }).catch(() => {});
+          void stateChannel.current?.httpSend("snapshot-request", {}).catch(() => {});
       }
       statusRef.current = payload.status;
       roomRef.current = payload;
@@ -169,7 +238,12 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const isDrawing = (room?.gameType === "mafia" && room.status === "drawing")
     || (room?.gameType === "relay" && room.status === "relay" && room.relay?.currentKind === "drawing");
   const submitted = room?.gameType === "mafia" ? room.me?.submitted : !room?.relay?.myTurn;
-  const canChat = !!memberId && room?.gameType === "relay" && room.status === "relay" && room.relay?.currentKind === "guess" && !room.relay.isGuesser;
+  const chatKind: RoomChatKind | null = !memberId ? null
+    : room?.status === "waiting" ? "lobby"
+      : room?.gameType === "mafia" && room.status === "drawing" && room.me?.submitted ? "mafia"
+        : room?.gameType === "relay" && room.status === "relay" && room.relay?.currentKind === "guess" && !room.relay.isGuesser ? "relay"
+          : room?.status === "finished" ? "result" : null;
+  const chatTopic = chatKind && room ? roomChatTopic(id, room.roundId, chatKind) : null;
 
   useEffect(() => {
     if (!memberId) return;
@@ -191,23 +265,31 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
           if (!artChannel.current || mine?.me?.id !== memberId) return;
           const drawing = mine.status === "drawing" ? mine.me.myDrawing ?? strokesRef.current
             : mine.status === "relay" && mine.relay?.myTurn && mine.relay.currentKind === "drawing" ? strokesRef.current : [];
-          if (drawing.length) void artChannel.current.send({ type: "broadcast", event: "snapshot", payload: { userId: memberId, roundId: mine.roundId, turnIndex: mine.turnIndex, version: Date.now()*1000, strokes: drawing, aspect: mine.me.myDrawingAspect ?? aspectRef.current } }).catch(() => {});
-        }).subscribe(status => {
+          if (drawing.length) {
+            const payload = { userId: memberId, roundId: mine.roundId, turnIndex: mine.turnIndex, version: Date.now()*1000, strokes: drawing, aspect: mine.me.myDrawingAspect ?? aspectRef.current };
+            if (mine.gameType === "mafia" && !mine.me.submitted)
+              void artChannel.current.httpSend("snapshot", payload).catch(() => {});
+            else void artChannel.current.httpSend("snapshot", payload).catch(() => {});
+          }
+        }).subscribe((status, subscribeError) => {
           if (!active) return;
           stateConnected.current = status === "SUBSCRIBED";
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setStateError("방 상태 실시간 연결이 끊겼어요. 연결을 확인해 주세요.");
-          if (status === "SUBSCRIBED") setStateError("");
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            console.warn("[예? Realtime] 방 상태 채널 구독 실패", { status, error: realtimeErrorDetails(subscribeError) });
+            deferStateError("방 상태 실시간 연결이 지연되고 있어요. 자동으로 다시 연결합니다.");
+          }
+          if (status === "SUBSCRIBED") clearStateError();
           if (status !== "SUBSCRIBED") return;
           refreshSoon();
           if (roomRef.current?.status === "drawing" && roomRef.current.me?.submitted
             || roomRef.current?.status === "relay" && roomRef.current.relay?.currentKind === "drawing" && !roomRef.current.relay.myTurn) {
-            void channel?.send({ type: "broadcast", event: "snapshot-request", payload: {} }).catch(() => {});
+            void channel?.httpSend("snapshot-request", {}).catch(() => {});
           }
         });
       stateChannel.current = channel;
-    }).catch(() => { if (active) setStateError("방 상태를 실시간으로 연결하지 못했어요."); });
+    }).catch(() => { if (active) deferStateError("방 상태 실시간 연결이 지연되고 있어요. 자동으로 다시 연결합니다."); });
     return () => { active = false; stateConnected.current = false; authWatch.subscription.unsubscribe(); stateLifecycle.current=stateSetup.then(async()=>{if(channel)await supabase.removeChannel(channel);if(stateChannel.current===channel)stateChannel.current=null;}).catch(()=>{}); };
-  }, [id, memberId, refreshSoon, stateRetry]);
+  }, [id, memberId, refreshSoon, stateRetry, deferStateError, clearStateError]);
 
   useEffect(() => {
     if (!memberId || !isDrawing) return;
@@ -246,7 +328,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
         setLiveDrawings(prev => {
           const drawing = prev[uid] ?? { strokes: [], active: null, aspect: ratio };
           if (version<(drawing.version??0)) return prev;
-          if (index > drawing.strokes.length) { void stateChannel.current?.send({type:"broadcast",event:"snapshot-request",payload:{}}).catch(()=>{}); return prev; }
+      if (index > drawing.strokes.length) { void stateChannel.current?.httpSend("snapshot-request", {}).catch(()=>{}); return prev; }
           const strokes = kind === "stroke" ? [...drawing.strokes] : drawing.strokes;
           if (kind === "stroke") strokes[index] = payload.stroke as Stroke;
           return { ...prev, [uid]: { version, strokes, active: kind === "live" && index === strokes.length ? payload.stroke as Stroke | null : null, aspect: ratio } };
@@ -255,47 +337,142 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
       channel = supabase.channel(artTopic(id, roomRef.current!.roundId, roomRef.current!.turnIndex), { config: { private: true } })
         .on("broadcast", { event: "snapshot" }, ({ payload }) => update(payload, "snapshot"))
         .on("broadcast", { event: "stroke" }, ({ payload }) => update(payload, "stroke"))
-        .on("broadcast", { event: "live" }, ({ payload }) => update(payload, "live"))
-        .subscribe(status => {
+        .on("broadcast", { event: "live" }, ({ payload }) => update(payload, "live"));
+      artChannel.current = channel;
+      // The mafia artist has INSERT but intentionally no SELECT on this private
+      // topic until submission. REST Broadcast publishes without subscribing.
+      if (roomRef.current?.gameType === "mafia" && !roomRef.current.me?.submitted) return;
+      channel.subscribe((status, subscribeError) => {
           if (!active) return;
           setArtConnected(status === "SUBSCRIBED");
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setArtError(`그림 실시간 채널 연결에 실패했어요 (${status}). DB 복구 연결을 시도하고 있어요.`);
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            console.warn("[예? Realtime] 그림 채널 구독 실패", {
+              status, error: realtimeErrorDetails(subscribeError),
+              phase: { gameType: roomRef.current?.gameType, status: roomRef.current?.status,
+                submitted: roomRef.current?.me?.submitted, turnIndex: roomRef.current?.turnIndex },
+            });
+            deferArtError("실시간 연결이 지연되어 복구 경로를 사용하고 있어요.");
+            if (artAutoRetryCount.current < 2 && artAutoRetryTimer.current === null) {
+              artAutoRetryCount.current += 1;
+              const delay = 900 * artAutoRetryCount.current;
+              artAutoRetryTimer.current = window.setTimeout(() => {
+                artAutoRetryTimer.current = null;
+                if (active) setArtRetry(value => value + 1);
+              }, delay);
+            }
+          }
           if (status === "SUBSCRIBED") {
-            setArtError("");
+            artAutoRetryCount.current = 0;
+            if (artAutoRetryTimer.current !== null) window.clearTimeout(artAutoRetryTimer.current);
+            artAutoRetryTimer.current = null;
+            clearArtError();
             const mine = roomRef.current;
             if (mine?.gameType === "mafia" && mine.me?.submitted || mine?.gameType === "relay" && !mine.relay?.myTurn)
-              void stateChannel.current?.send({ type: "broadcast", event: "snapshot-request", payload: {} }).catch(() => {});
+              void stateChannel.current?.httpSend("snapshot-request", {}).catch(() => {});
             if (mine?.gameType === "mafia" && !mine.me?.submitted || mine?.gameType === "relay" && mine.relay?.myTurn) {
-              if (strokesRef.current.length) void channel?.send({ type: "broadcast", event: "snapshot", payload: { userId: memberId, roundId: mine.roundId, turnIndex: mine.turnIndex, version: Date.now()*1000, strokes: strokesRef.current, aspect: aspectRef.current } }).catch(() => {});
+              if (strokesRef.current.length) void channel?.httpSend("snapshot", { userId: memberId, roundId: mine.roundId, turnIndex: mine.turnIndex, version: Date.now()*1000, strokes: strokesRef.current, aspect: aspectRef.current }).catch(() => {});
             }
           }
         });
-      artChannel.current = channel;
-    }).catch(() => { if (active) setArtError("그림 연결에 실패했어요. 로그인 상태를 확인해 주세요."); });
-    return () => { active = false; setArtConnected(false); artLifecycle.current=setup.then(async()=>{ if(channel) await supabase.removeChannel(channel); if(artChannel.current===channel) artChannel.current=null; }).catch(()=>{}); };
-  }, [id, memberId, isDrawing, submitted, artRetry, room?.roundId, room?.turnIndex]);
+    }).catch(() => { if (active) deferArtError("그림 연결이 지연되고 있어요. 로그인 상태를 확인해 주세요."); });
+    return () => { active = false; if (artAutoRetryTimer.current !== null) window.clearTimeout(artAutoRetryTimer.current); artAutoRetryTimer.current = null; setArtConnected(false); artLifecycle.current=setup.then(async()=>{ if(channel) await supabase.removeChannel(channel); if(artChannel.current===channel) artChannel.current=null; }).catch(()=>{}); };
+  }, [id, memberId, isDrawing, submitted, artRetry, room?.roundId, room?.turnIndex, deferArtError, clearArtError]);
 
   useEffect(() => {
-    if (!canChat) return;
+    if (!chatTopic || !chatKind || !room?.roundId) return;
     const supabase = createClient();
     let active = true;
     let channel: RealtimeChannel | null = null;
+    const expectedRound = room.roundId;
+    void supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) return;
+      if (!data.session) { setChatError("채팅하려면 다시 로그인해 주세요."); return; }
+      await supabase.realtime.setAuth(data.session.access_token);
+      if (!active) return;
+      channel = supabase.channel(chatTopic, { config: { private: true } })
+        .on("broadcast", { event: "typing" }, ({ payload }) => {
+          const current = roomRef.current;
+          if (!current || current.roundId !== expectedRound || payload?.roundId !== expectedRound || payload?.kind !== chatKind
+            || payload?.turnIndex !== current.turnIndex || typeof payload?.userId !== "string"
+            || payload.userId === current.me?.id || !current.members.some(m => m.id === payload.userId)) return;
+          const userId = payload.userId as string;
+          const expiresAt = Date.now() + 1800;
+          setTypingUsers(previous => ({ ...previous, [userId]: expiresAt }));
+          window.setTimeout(() => setTypingUsers(previous => previous[userId] === expiresAt
+            ? Object.fromEntries(Object.entries(previous).filter(([key]) => key !== userId)) : previous), 1850);
+        })
+        .on("broadcast", { event: "message" }, ({ payload }) => {
+          const current = roomRef.current;
+          if (!current || current.roundId !== expectedRound || payload?.roundId !== expectedRound || payload?.kind !== chatKind
+            || payload?.turnIndex !== current.turnIndex) return;
+          if (chatKind === "lobby" && current.status !== "waiting"
+            || chatKind === "mafia" && (current.status !== "drawing" || !current.me?.submitted)
+            || chatKind === "relay" && (current.status !== "relay" || current.relay?.currentKind !== "guess")
+            || chatKind === "result" && current.status !== "finished") return;
+          if (payload?.kind === "typing") {
+            if (typeof payload?.userId !== "string" || payload.userId === current.me?.id
+              || !current.members.some(m => m.id === payload.userId)) return;
+            setTypingUsers(previous => ({ ...previous, [payload.userId as string]: Date.now() + 1800 }));
+            return;
+          }
+          if (typeof payload?.userId !== "string" || chatKind === "relay" && payload.userId === current.relay?.guesserId
+            || !current.members.some(m => m.id === payload.userId)) return;
+          if (typeof payload?.id !== "string" || typeof payload?.text !== "string" || !payload.text.trim() || payload.text.length > 140) return;
+          setChatMessages(previous => previous.some(item => item.id === payload.id) ? previous : [...previous.slice(-39), payload as ChatMessage]);
+        }).subscribe((status, subscribeError) => {
+          if (!active) return;
+          setChatConnected(status === "SUBSCRIBED");
+          if (status === "SUBSCRIBED") { setChatError(""); chatRetryAttempts.current = 0; }
+          else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            console.warn("[예? Realtime] 채팅 채널 구독 실패", { status, error: realtimeErrorDetails(subscribeError), kind: chatKind });
+            setChatError("채팅 연결을 확인해 주세요.");
+            if (chatRetryAttempts.current < 2 && chatRetryTimer.current === null) {
+              const delay = 500 * (chatRetryAttempts.current + 1);
+              chatRetryAttempts.current += 1;
+              chatRetryTimer.current = window.setTimeout(() => {
+                chatRetryTimer.current = null;
+                if (active) setChatRetry(value => value + 1);
+              }, delay);
+            }
+          }
+        });
+      chatChannel.current = channel;
+    }).catch(() => { if (active) setChatError("채팅 연결을 확인해 주세요."); });
+    return () => { active = false; setChatConnected(false); if (chatRetryTimer.current !== null) window.clearTimeout(chatRetryTimer.current); chatRetryTimer.current=null; if (channel) void supabase.removeChannel(channel); if (chatChannel.current === channel) chatChannel.current = null; };
+  }, [chatTopic, chatKind, room?.roundId, chatRetry]);
+
+  useEffect(() => {
+    if (!memberId || room?.status !== "finished") return;
+    const supabase = createClient();
+    let active = true;
+    let channel: RealtimeChannel | null = null;
+    const roundId = room.roundId;
     void supabase.auth.getSession().then(async ({ data }) => {
       if (!active || !data.session) return;
       await supabase.realtime.setAuth(data.session.access_token);
       if (!active) return;
-      channel = supabase.channel(`ye-room-drawers-chat:${id}`, { config: { private: true } })
-        .on("broadcast", { event: "message" }, ({ payload }) => {
+      channel = supabase.channel(roomReactionTopic(id, roundId), { config: { private: true } })
+        .on("broadcast", { event: "reaction" }, ({ payload }) => {
           const current = roomRef.current;
-          if (!current || current.status !== "relay" || current.relay?.currentKind !== "guess") return;
-          if (typeof payload?.userId !== "string" || payload.userId === current.relay.guesserId || !current.members.some(m => m.id === payload.userId)) return;
-          if (typeof payload?.id !== "string" || typeof payload?.text !== "string" || !payload.text.trim() || payload.text.length > 140) return;
-          setChatMessages(previous => previous.some(item => item.id === payload.id) ? previous : [...previous.slice(-39), payload as ChatMessage]);
-        }).subscribe(status => { if (active) setChatConnected(status === "SUBSCRIBED"); });
-      chatChannel.current = channel;
-    }).catch(() => {});
-    return () => { active = false; if (channel) void supabase.removeChannel(channel); if (chatChannel.current === channel) chatChannel.current = null; };
-  }, [id, canChat]);
+          if (!current || current.status !== "finished" || current.roundId !== roundId || payload?.roundId !== roundId
+            || typeof payload?.id !== "string" || typeof payload?.userId !== "string"
+            || !current.members.some(member => member.id === payload.userId)
+            || !["👏", "😂", "🫶", "😮", "🔥"].includes(payload?.emoji)) return;
+          const reaction: RoomReaction = { id: payload.id, userId: payload.userId, emoji: payload.emoji };
+          setRoomReactions(previous => previous.some(item => item.id === reaction.id)
+            ? previous : [...previous.filter(item => item.userId !== reaction.userId), reaction]);
+          window.setTimeout(() => setRoomReactions(previous => previous.filter(item => item.id !== reaction.id)), 2600);
+        }).subscribe((status, subscribeError) => {
+          if (!active) return;
+          if (status === "SUBSCRIBED") setReactionError("");
+          else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            console.warn("[예? Realtime] 결과 리액션 구독 실패", { status, error: realtimeErrorDetails(subscribeError) });
+            setReactionError("친구들의 리액션 연결이 지연되고 있어요.");
+          }
+        });
+    }).catch(() => { if (active) setReactionError("친구들의 리액션 연결이 지연되고 있어요."); });
+    return () => { active = false; if (channel) void supabase.removeChannel(channel); };
+  }, [id, memberId, room?.status, room?.roundId]);
 
   const botAction = useCallback(async (action: "add" | "remove" | "ready" | "step", values: Record<string, unknown> = {}) => {
     if (botPendingRef.current) return;
@@ -326,22 +503,63 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     return () => { window.clearTimeout(timer); window.clearInterval(retry); };
   }, [botStepKey, room?.testMode, room?.me?.isHost, room?.status, room?.relay?.currentKind, artConnected, botAction]);
 
+  function sendChatText(rawText: string) {
+    const text = rawText.trim();
+    const current = roomRef.current;
+    if (!chatKind || !chatConnected || chatSending || !text || text.length > 140 || !current) return;
+    const roundId = current.roundId;
+    const turnIndex = current.turnIndex;
+    setChatSending(true); setChatError("");
+    void fetch(`/api/rooms/${id}/chat`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, roundId, kind: chatKind }) }).then(async response => {
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.message) throw Error(data?.error || "채팅을 보내지 못했어요.");
+      if (roomRef.current?.roundId !== roundId || roomRef.current?.turnIndex !== turnIndex) return;
+      const message = data.message as ChatMessage;
+      setChatMessages(previous => previous.some(item => item.id === message.id) ? previous : [...previous.slice(-39), message]);
+      setChatText(previous => previous.trim() === text ? "" : previous);
+    }).catch(cause => setChatError(cause instanceof Error ? cause.message : "채팅 연결을 확인해 주세요.")).finally(() => setChatSending(false));
+  }
+
   function sendChat(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = chatText.trim();
-    if (!canChat || !chatChannel.current || !chatConnected || !text || text.length > 140 || !memberId) return;
-    const message = { id: crypto.randomUUID(), userId: memberId, text };
-    setChatMessages(previous => [...previous.slice(-39), message]);
-    setChatText("");
-    void chatChannel.current.send({ type: "broadcast", event: "message", payload: message }).then(result => {
-      if (result !== "ok") { setChatMessages(previous => previous.filter(item => item.id !== message.id)); setError("채팅을 보내지 못했어요. 다시 시도해 주세요."); }
-    }).catch(() => { setChatMessages(previous => previous.filter(item => item.id !== message.id)); setError("채팅 연결을 확인해 주세요."); });
+    sendChatText(chatText);
   }
+
+  function notifyTyping() {
+    const current = roomRef.current;
+    if (!chatKind || !chatConnected || !current || Date.now() - lastTypingSent.current < 1200) return;
+    lastTypingSent.current = Date.now();
+    void fetch(`/api/rooms/${id}/chat`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ typing: true, roundId: current.roundId, kind: chatKind }) });
+  }
+
+  const sendRoomReaction = useCallback((emoji: string) => {
+    const current = roomRef.current;
+    const userId = current?.me?.id;
+    if (!current || current.status !== "finished" || !userId
+      || !["👏", "😂", "🫶", "😮", "🔥"].includes(emoji)
+      || Date.now() - lastReactionSent.current < 450) return;
+    lastReactionSent.current = Date.now();
+    const reaction: RoomReaction = { id: crypto.randomUUID(), userId, emoji };
+    setReactionError("");
+    setRoomReactions(previous => [...previous.filter(item => item.userId !== userId), reaction]);
+    window.setTimeout(() => setRoomReactions(previous => previous.filter(item => item.id !== reaction.id)), 2600);
+    const roundId = current.roundId;
+    void fetch(`/api/rooms/${id}/reaction`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emoji, roundId }) }).then(async response => {
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.reaction?.id) throw Error(data?.error || "리액션을 보내지 못했어요.");
+    }).catch(cause => {
+      setRoomReactions(previous => previous.filter(item => item.id !== reaction.id));
+      if (roomRef.current?.roundId === roundId) setReactionError(cause instanceof Error ? cause.message : "리액션 연결을 확인해 주세요.");
+    });
+  }, [id]);
 
   useEffect(() => {
     if (room?.gameType !== "relay" || room.status !== "relay" || room.relay?.currentKind !== "drawing" || room.relay.myTurn) return;
     const timers = [350, 1500, 3500].map(delay => window.setTimeout(() => {
-      void stateChannel.current?.send({ type: "broadcast", event: "snapshot-request", payload: {} }).catch(() => {});
+      void stateChannel.current?.httpSend("snapshot-request", {}).catch(() => {});
     }, delay));
     return () => timers.forEach(window.clearTimeout);
   }, [room?.gameType, room?.status, room?.turnIndex, room?.relay?.currentKind, room?.relay?.myTurn]);
@@ -350,20 +568,36 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     const r = roomRef.current;
     if (!artChannel.current || !r?.me || !(r.status === "drawing" && r.gameType === "mafia" && !r.me.submitted
       || r.status === "relay" && r.relay?.myTurn && r.relay.currentKind === "drawing")) return;
-    void artChannel.current.send({ type: "broadcast", event, payload: { userId: r.me.id, roundId:r.roundId, turnIndex:r.turnIndex, version:frameVersionRef.current, ...payload } }).then(result => {
-      if (result !== "ok") setArtError("그림 실시간 전송이 지연되고 있어요. 연결을 확인해 주세요.");
-    }).catch(() => setArtError("그림 실시간 연결이 끊겼어요. 다시 접속해 주세요."));
-  }, []);
+    const frame = { userId: r.me.id, roundId:r.roundId, turnIndex:r.turnIndex, version:frameVersionRef.current, ...payload };
+    if (r.gameType === "mafia") {
+      // Limit REST traffic during pen movement; start/end and completed strokes
+      // are always sent. The DB checkpoint remains a separate recovery path.
+      if (event === "live" && payload.stroke !== null) {
+        if (Date.now() - lastLiveHttpSend.current < 220) return;
+        lastLiveHttpSend.current = Date.now();
+      }
+      void artChannel.current.httpSend(event, frame).then(result => {
+        httpArtHealthy.current=result.success;
+        if (!result.success) deferArtError("그림 전송이 지연되고 있어요. 복구 연결을 시도하고 있어요.");
+      }).catch(() => { httpArtHealthy.current=false; deferArtError("그림 전송이 지연되고 있어요. 복구 연결을 시도하고 있어요."); });
+      return;
+    }
+    void artChannel.current.send({ type: "broadcast", event, payload: frame }).then(result => {
+      if (result !== "ok") deferArtError("그림 실시간 전송이 지연되고 있어요. 복구 연결을 시도하고 있어요.");
+    }).catch(() => deferArtError("그림 실시간 연결이 지연되고 있어요. 복구 연결을 시도하고 있어요."));
+  }, [deferArtError]);
   const changeDrawing = useCallback((next: Stroke[]) => {
     const old = strokesRef.current;
     strokesRef.current = next; activeStrokeRef.current=null; frameVersionRef.current=Math.max(Date.now()*1000,frameVersionRef.current+1);
     setStrokes(next);
     if (next.length === old.length + 1) broadcastArt("stroke", { stroke: next.at(-1), index: old.length, aspect: aspectRef.current });
     else broadcastArt("snapshot", { strokes: next, aspect: aspectRef.current });
+    pushFrameRef.current();
   }, [broadcastArt]);
   const streamStroke = useCallback((stroke: Stroke | null, index: number, ratio: number) => {
     activeStrokeRef.current=stroke; frameVersionRef.current=Math.max(Date.now()*1000,frameVersionRef.current+1);
     broadcastArt("live", { stroke, index, aspect: ratio });
+    pushFrameRef.current();
   }, [broadcastArt]);
 
 
@@ -377,18 +611,19 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
       const r=roomRef.current;
       if(stopped || !r?.me || document.visibilityState!=="visible")return;
       const canWrite=r.gameType==="mafia"?!r.me.submitted:!!r.relay?.myTurn;
-      if(canWrite && !writing && frameVersionRef.current>savedFrameRef.current && Date.now()-lastWrite>(artConnected?3000:850)){
+      // Save the first mark immediately; subsequent frames remain rate limited.
+      if(canWrite && !writing && frameVersionRef.current>savedFrameRef.current && Date.now()-lastWrite>(artConnected || httpArtHealthy.current ? 3000 : 850)){
         writing=true;lastWrite=Date.now();
         const version=frameVersionRef.current;
         try{
           const res=await fetch(`/api/rooms/${id}/live`,{method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
             body:JSON.stringify({roundId:r.roundId,turnIndex:r.turnIndex,version,strokes:strokesRef.current,active:activeStrokeRef.current,aspect:aspectRef.current})});
-          if(res.ok){savedFrameRef.current=version;setRecoveryError("");}
+          if(res.ok){savedFrameRef.current=version;clearRecoveryError();clearArtError();}
           else if(res.status!==409){
             const data=await res.json().catch(()=>null);
-            setRecoveryError(data?.error ? `그림 저장 연결 오류 (${res.status}): ${data.error}` : `그림 저장 연결 오류 (${res.status}). DB 설정과 로그인 상태를 확인해 주세요.`);
+            deferRecoveryError(data?.error ? `그림 저장 연결 오류 (${res.status}): ${data.error}` : `그림 저장 연결 오류 (${res.status}). DB 설정과 로그인 상태를 확인해 주세요.`);
           }
-        }catch(e){if(!stopped && !(e instanceof DOMException && e.name==="AbortError"))setRecoveryError("그림 전송 연결이 끊겼어요.");}
+        }catch(e){if(!stopped && !(e instanceof DOMException && e.name==="AbortError"))deferRecoveryError("그림 전송 연결이 끊겼어요.");}
         finally{writing=false;}
       }
       const canRead=r.gameType==="mafia"?r.me.submitted:!r.relay?.myTurn;
@@ -411,14 +646,15 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
           if(!frameMatches(current,frame)||!current.members.some(m=>m.id===frame.userId))continue;
           setLiveDrawings(prev=>(prev[frame.userId]?.version??0)>=frame.version?prev:{...prev,[frame.userId]:{version:frame.version,strokes:frame.strokes,active:frame.active,aspect:frame.aspect}});
         }
-        setRecoveryError("");
-      }catch(e){if(!stopped && !(e instanceof DOMException && e.name==="AbortError"))setRecoveryError(e instanceof Error?e.message:"그림 복구에 실패했어요.");}
+        clearRecoveryError();clearArtError();
+      }catch(e){if(!stopped && !(e instanceof DOMException && e.name==="AbortError"))deferRecoveryError(e instanceof Error?e.message:"그림 복구에 실패했어요.");}
       finally{reading=false;}
     };
-    const timer=window.setInterval(()=>void tick(),artConnected?2000:950);
+    pushFrameRef.current=()=>void tick();
+    const timer=window.setInterval(()=>void tick(),950);
     void tick();
-    return()=>{stopped=true;controller.abort();window.clearInterval(timer);};
-  },[id,memberId,isDrawing,artConnected,room?.roundId,room?.turnIndex,refreshSoon]);
+    return()=>{stopped=true;pushFrameRef.current=()=>{};controller.abort();window.clearInterval(timer);};
+  },[id,memberId,isDrawing,artConnected,room?.roundId,room?.turnIndex,refreshSoon,deferRecoveryError,clearRecoveryError,clearArtError]);
   useEffect(() => {
     const ends = room?.phaseEndsAt;
     if (!ends) return;
@@ -430,6 +666,8 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   }, [room?.phaseEndsAt, refresh]);
 
   async function act(action: string, values: Record<string, unknown> = {}) {
+    if (actionPendingRef.current) return;
+    actionPendingRef.current = true;
     setBusy(true); setError("");
     const previous = roomRef.current;
     if (action === "ready" && (previous?.status === "waiting" || previous?.status === "finished") && previous.me && typeof values.ready === "boolean") {
@@ -443,9 +681,12 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     try {
       const response = await fetch(`/api/rooms/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...values }) });
       const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload) throw new Error(payload?.error || "요청을 처리하지 못했어요.");
-      void stateChannel.current?.send({ type: "broadcast", event: "changed", payload: {} }).catch(() => {});
-      if (payload.left) { router.push("/"); return; }
+      if (!response.ok || !payload) {
+        if ((action === "close" || action === "leave") && response.status === 404) { setRoom(null); setError(""); router.replace("/"); return; }
+        throw new Error(payload?.error || "요청을 처리하지 못했어요.");
+      }
+      void stateChannel.current?.httpSend("changed", {}).catch(() => {});
+      if (payload.left) { setRoom(null); setError(""); router.replace("/"); return; }
       if (action === "ready" && typeof payload.ready === "boolean") {
         // A refresh may have raced the write. Apply the server acknowledgement once more.
         ++requestSeq.current;
@@ -465,7 +706,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
       if (action === "ready" && previous) { roomRef.current = previous; setRoom(previous); }
       setError(cause instanceof Error ? cause.message : "다시 시도해 주세요.");
     }
-    finally { setBusy(false); }
+    finally { actionPendingRef.current = false; setBusy(false); }
   }
 
   function submitGuess(event: FormEvent<HTMLFormElement>) { event.preventDefault(); void act("relay_guess", { guess }); }
@@ -478,41 +719,53 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const liveRelayPreview = relayArt && (relayArt.strokes.length || relayArt.active)
     ? <StrokeArt strokes={[...relayArt.strokes, ...(relayArt.active ? [relayArt.active] : [])]} aspect={relayArt.aspect} />
     : room.relay?.sharedDrawing?.length ? <StrokeArt strokes={room.relay.sharedDrawing} aspect={room.relay.promptAspect ?? 500 / 340} />
-      : <div className="mafia-no-drawing">{artConnected ? "그림을 불러오는 중…" : "그림 연결 중…"}</div>;
+      : <DrawingStreamPlaceholder title={artConnected ? "그림을 불러오는 중" : "그림 연결을 확인하고 있어요"} detail={artConnected ? "첫 선이 그려지면 여기에 바로 보여요." : "잠시 뒤 DB 복구 경로도 확인합니다."} />;
+  const chatPanel = chatKind && me ? <div className={`relay-chat room-phase-chat ${chatKind === "result" ? "room-result-chat" : ""}`}>
+    <h3>{chatKind === "lobby" ? "대기실 채팅" : chatKind === "mafia" ? "그림 제출 후 채팅" : chatKind === "result" ? "게임 채팅" : "그림 팀 채팅"}
+      <small>{chatConnected ? "연결됨" : chatError ? "연결 확인 필요" : "연결 중…"}</small></h3>
+    <p>{chatKind === "lobby" ? "게임이 시작되면 이 대화는 화면에서 지워져요."
+      : chatKind === "mafia" ? "그림을 낸 친구끼리 이야기해요. 단어와 역할은 비밀로 남겨 주세요."
+        : chatKind === "result" ? "게임이 끝난 뒤에도 한마디 나눠 보세요. 대화는 저장되지 않아요."
+          : "정답자가 맞히는 동안 그림 담당끼리 이야기할 수 있어요. 대화는 결과에 남지 않아요."}</p>
+    <div className="relay-chat-list" aria-live="polite">{chatMessages.length ? chatMessages.map(message => <p key={message.id} className={message.userId === me.id ? "mine" : ""}><strong>{room.members.find(member => member.id === message.userId)?.nickname ?? "친구"}</strong><span>{message.text}</span></p>) : <span>아직 대화가 없어요.</span>}{Object.keys(typingUsers).filter(userId=>userId!==me.id).map(userId=><p className="room-typing" key={`typing-${userId}`}><strong>{room.members.find(member=>member.id===userId)?.nickname??"친구"}</strong><span aria-label="입력 중"><i/><i/><i/></span></p>)}</div>
+    {chatKind !== "result" && <div className="room-chat-quick-emojis" aria-label="빠른 이모티콘">{["👏","😂","🫶","😮","🔥"].map(emoji=><button key={emoji} type="button" disabled={!chatConnected||chatSending} aria-label={`${emoji} 채팅 보내기`} onClick={()=>sendChatText(emoji)}>{emoji}</button>)}</div>}
+    <form onSubmit={sendChat}><label className="sr-only" htmlFor="room-chat-input">채팅 입력</label><input id="room-chat-input" value={chatText} maxLength={140} onChange={event => { setChatText(event.target.value); if (event.target.value.trim()) notifyTyping(); }} placeholder="친구에게 한마디" /><button type="submit" disabled={!chatConnected || chatSending || !chatText.trim()} aria-label="채팅 보내기"><Send size={17} /></button></form>
+    {chatError && <p className="room-chat-error" role="status">{chatError} {!chatConnected && <button type="button" onClick={() => { setChatError(""); setChatRetry(value => value + 1); }}>다시 연결</button>}</p>}
+  </div> : null;
 
   return <div className="mafia-room">
-    <section className="clay-surface mafia-panel mafia-room-head"><div className="mafia-title-line"><span className="mafia-mark game-mark"><GameIcon name={room.gameType} size={60} /></span><div><h1>{room.title}</h1><p>{room.gameType === "relay" ? "그림 이어맞추기" : "그림 마피아"} · {room.testMode ? "혼자 실전 TEST" : room.visibility === "friends" ? <><LockKeyhole size={13} /> 친구방</> : "전체방"}</p></div></div>{room.phaseEndsAt && <span className="mafia-timer" role="timer" aria-label={`남은 시간 ${seconds}초`}><Clock3 size={15} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}{me && (me.isHost || room.status === "waiting") && <button type="button" className="room-leave room-head-leave" disabled={busy} onClick={() => { if (window.confirm(me.isHost ? "방과 결과를 삭제하고 모든 참가자가 나갑니다. 닫을까요?" : "방에서 나갈까요?")) void act(me.isHost ? "close" : "leave"); }}><Power size={16}/><span>{me.isHost ? "방 닫기" : "나가기"}</span></button>}</section>
+    <section className="clay-surface mafia-panel mafia-room-head"><div className="mafia-title-line"><span className="mafia-mark game-mark"><GameIcon name={room.gameType} size={60} /></span><div><h1>{room.title}</h1><p>{room.gameType === "relay" ? "그림 이어맞추기" : "그림 마피아"} · {room.testMode ? "혼자 실전 TEST" : room.visibility === "friends" ? <><LockKeyhole size={13} /> 친구방</> : "전체방"}</p></div></div><div className="mafia-room-head-actions">{room.phaseEndsAt && <span className="mafia-timer" role="timer" aria-label={`남은 시간 ${seconds}초`}><Clock3 size={15} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}{me && (me.isHost || room.status === "waiting") && <button type="button" className="room-leave room-head-leave" disabled={busy} onClick={() => { if (window.confirm(me.isHost ? "방과 결과를 삭제하고 모든 참가자가 나갑니다. 닫을까요?" : "방에서 나갈까요?")) void act(me.isHost ? "close" : "leave"); }}><Power size={15}/><span>{me.isHost ? "방 닫기" : "나가기"}</span></button>}</div></section>
 
-    {room.testMode && <aside className="room-test-banner" role="status"><FlaskConical size={18} /><span>실제 테스트방 · 비공개 그림 채널 {artConnected ? "연결됨" : isDrawing ? "연결 중" : "게임 중 연결"} · 받은 실시간 봇 이벤트 {botFrames}개{isDrawing && !artConnected ? " · 최신 그림 복구 연결 사용" : ""}</span></aside>}
-    {isDrawing && artError && <div className="mafia-error" role="status">{artError} <button type="button" onClick={() => { setArtError(""); setArtRetry(value => value + 1); }}>다시 연결</button></div>}
+    {room.testMode && <aside className="room-test-banner" role="status"><FlaskConical size={18} /><span>실제 테스트방 · 그림 {room.gameType === "mafia" && isDrawing && !me?.submitted ? "비공개 전송" : artConnected ? "실시간 수신 연결됨" : isDrawing ? "연결 중" : "게임 중 연결"} · 받은 실시간 봇 이벤트 {botFrames}개{isDrawing && !artConnected && !(room.gameType === "mafia" && !me?.submitted) ? " · 최신 그림 복구 연결 사용" : ""}</span></aside>}
+    {isDrawing && artError && <div className="mafia-connection-status" role="status"><span>{artError}</span><button type="button" onClick={() => { clearArtError(); artAutoRetryCount.current = 0; setArtRetry(value => value + 1); }}>다시 연결</button></div>}
     {isDrawing && recoveryError && <p className="mafia-error" role="alert">{recoveryError}</p>}
 
-    {room.status === "waiting" && <section className="clay-surface mafia-panel room-lobby"><div className="room-lobby-header"><div><h2>게임 대기실</h2><p>3~8명이 모여 모두 준비하면 방장이 시작해요.</p></div><div className="room-lobby-tools"><strong>{room.members.filter(m => m.ready).length}/{room.memberCount} 준비</strong>{me?.isHost && !room.testMode && <RoomInvites roomId={id} memberIds={room.members.map(member => member.id)}/>}</div></div>
+    {room.status === "waiting" && <section className="clay-surface mafia-panel room-lobby"><div className="room-lobby-header"><div><h2>게임 대기실</h2><p>3~8명이 모여 모두 준비하면 방장이 시작해요.</p></div><div className="room-lobby-tools"><strong>{room.members.filter(m => m.ready).length}/{room.memberCount} 준비</strong>{me?.isHost && !room.testMode && <RoomInvites roomId={id} memberIds={room.members.map(member => member.id)} onCloseRoom={()=>{if(window.confirm("방과 결과를 삭제하고 모든 참가자가 나갑니다. 방을 닫을까요?"))void act("close");}}/>}</div></div>
       <div className="room-seat-grid" aria-label="참가자와 준비 상태">{room.members.map(m => <article key={m.id} className={`room-seat ${m.ready ? "is-ready" : ""}`}><div className="room-seat-avatar">{m.isBot ? <Bot size={24} /> : m.profileImage ? <Image src={m.profileImage} alt="" width={49} height={49} unoptimized referrerPolicy="no-referrer" /> : <span aria-hidden="true">{m.nickname.slice(0, 1)}</span>}</div><div className="room-seat-detail"><strong>{m.nickname}{m.id === me?.id && <em>나</em>}</strong><small>{m.isHost ? "방장" : m.isBot ? "테스트 봇" : "참가자"}</small></div><span className={`room-seat-state ${m.ready ? "ready" : ""}`}>{m.ready ? <><Check size={13} /> 준비 완료</> : "준비 전"}</span>{room.testMode && m.isBot && <button className="room-bot-remove" type="button" disabled={botBusy} onClick={() => void botAction("remove", { botId: m.id })} aria-label={`${m.nickname} 빼기`}><X size={13}/></button>}</article>)}{Array.from({ length: Math.max(0, 3 - room.memberCount) }, (_, i) => <div key={`empty-${i}`} className="room-seat empty"><span className="room-empty-avatar"><UsersRound size={19} /></span><span>친구를 기다리는 중</span></div>)}</div>
       {room.testMode && me?.isHost && <div className="room-bot-tools"><p>나와 봇 두 명이면 바로 세 명이 됩니다. 봇은 준비 후 게임에서 자동으로 그림을 그리고 투표해요.</p><div><button type="button" className="mafia-soft-button" disabled={botBusy || room.memberCount >= 8} onClick={() => void botAction("add")}><Bot size={17} /> 봇 추가</button><button type="button" className="mafia-soft-button" disabled={botBusy || !room.members.some(m => m.isBot)} onClick={() => void botAction("ready", { ready: !room.members.filter(m => m.isBot).every(m => m.ready) })}>{room.members.filter(m => m.isBot).every(m => m.ready) ? "봇 준비 취소" : "봇 모두 준비"}</button></div></div>}
       {!me && room.canJoin && <button className="clay-primary mafia-wide" disabled={busy} onClick={() => void act("join")}>이 방에 참여하기</button>}
       {!me && !room.canJoin && <p className="mafia-notice">방이 가득 찼어요. 다른 방을 둘러보세요.</p>}
       {me && <div className="room-lobby-actions"><button className={me.ready ? "mafia-soft-button" : "clay-primary"} disabled={busy} onClick={() => void act("ready", { ready: !me.ready })}>{me.ready ? "준비 취소" : "준비 완료"}</button>{me.isHost && <button className="clay-primary" disabled={busy || !everyoneReady} onClick={() => void act("start")}>{busy ? "확인 중…" : "모두 준비했어요 · 시작"}</button>}</div>}
       {me?.isHost && !everyoneReady && <p className="mafia-hint">{room.memberCount < 3 ? `친구 ${3 - room.memberCount}명만 더 모이면 시작할 수 있어요.` : "모든 친구가 준비 버튼을 누르기를 기다려요."}</p>}
+      {chatKind === "lobby" && chatPanel}
     </section>}
 
-    {room.gameType === "mafia" && room.status === "drawing" && <section className="clay-surface mafia-panel">{!me?.submitted && <><p className="mafia-word-label">나에게 온 단어</p><div className="mafia-word">{me?.word}</div><p>다른 친구에게는 다른 단어가 갔을 수 있어요. 단어를 말하거나 글자로 적지 말고 그림으로 그려 주세요.</p></>}
+    {room.gameType === "mafia" && room.status === "drawing" && <section className="clay-surface mafia-panel">{!me?.submitted && <><div className={`mafia-role-tag mafia-prompt-card ${me?.isMafia ? "is-mafia" : "is-citizen"}`}><div className="mafia-role-copy"><strong>{me?.isMafia ? "당신은 마피아입니다." : "당신은 일반 참가자입니다."}</strong><span>{me?.isMafia ? "다른 친구들과 단어가 달라요. 그림을 보고 정체를 들키지 않게 그려 보세요." : "마피아를 찾아보세요."}</span></div><div className="mafia-prompt-word"><p className="mafia-word-label">나에게 온 단어</p><div className="mafia-word">{me?.word}</div></div></div><p>단어를 말하거나 글자로 적지 말고 그림으로 그려 주세요.</p></>}
       {!me?.submitted ? <><DrawingBoard strokes={strokes} onChange={changeDrawing} aspect={aspect} onAspectChange={setAspect} onLiveStroke={streamStroke} /><button className="clay-primary mafia-wide" type="button" disabled={busy || seconds === 0 || !strokes.length} onClick={() => void act("draw", { drawing: strokes, drawingAspect: aspect })}>그림 제출하기</button></> : <div className="mafia-live-gallery"><h2>친구들은 지금 그리고 있어요</h2><p>내 그림을 제출했으니 다른 친구들의 그림이 실시간으로 보여요. 제시어는 공개되지 않아요.</p><RoomArtGallery items={room.members.filter(m=>m.id!==me.id).map(m=>{const art=liveDrawings[m.id];return {id:m.id,name:m.nickname,image:m.profileImage,strokes:m.submitted && m.drawing ? m.drawing : art?[...art.strokes,...(art.active?[art.active]:[])]:[],aspect:art?.aspect??m.drawingAspect??500/340,label:m.submitted?'제출 완료':'그리는 중'};})}/><p className="mafia-live-note">잠시 끊겨도 그림이 완성되면 투표 화면에서 다시 볼 수 있어요.</p></div>}
       <p className="mafia-progress">그림 제출 {room.members.filter(m => m.submitted).length}/{room.memberCount}</p>
+      {chatKind === "mafia" && chatPanel}
     </section>}
 
-    {room.gameType === "mafia" && room.status === "voting" && <section className="clay-surface mafia-panel"><h2>누가 다른 단어를 받았을까요?</h2><p>이름을 눌러 그림을 비교해 보세요.</p><RoomArtGallery items={room.members.map(m=>({id:m.id,name:m.nickname,image:m.profileImage,strokes:m.drawing??[],aspect:m.drawingAspect??500/340,label:m.id===me?.id?'내 그림':'완성한 그림'}))}/></section>}
-
-    {room.gameType === "mafia" && room.status === "voting" && <section className="clay-surface mafia-panel"><h2>마피아 한 명에게 투표</h2>{me?.voted ? <p className="mafia-notice">투표했어요. 친구들의 투표를 기다려요. ({room.members.filter(m => m.voted).length}/{room.memberCount})</p> : <><div className="mafia-vote-options">{room.members.filter(m => m.id !== me?.id).map(m => <button type="button" key={m.id} className={target === m.id ? "chosen" : ""} aria-pressed={target === m.id} onClick={() => setTarget(m.id)}>{m.nickname}</button>)}</div><button className="clay-primary mafia-wide" disabled={!target || busy || seconds === 0} onClick={() => void act("vote", { targetId: target })}>이 친구에게 투표하기</button></>}</section>}
+    {room.gameType === "mafia" && room.status === "voting" && <section className="clay-surface mafia-panel mafia-voting-panel"><h2>마피아 한 명에게 투표</h2><p>{me?.voted ? `투표했어요. 친구들의 선택을 기다려요. (${room.members.filter(m => m.voted).length}/${room.memberCount})` : "그림 탭을 눌러 친구의 그림을 확인하고 투표 대상을 고르세요."}</p><RoomArtGallery items={room.members.map(m=>({id:m.id,name:m.nickname,image:m.profileImage,strokes:m.drawing??[],aspect:m.drawingAspect??500/340,label:m.id===me?.id?'내 그림':'완성한 그림'}))} onItemSelect={me?.voted ? undefined : id=>setTarget(id)} actionSelectedId={target} actionDisabledIds={me?.id ? [me.id] : []}/>{!me?.voted && <button className="clay-primary mafia-wide" disabled={!target || busy || seconds === 0} onClick={() => void act("vote", { targetId: target })}>{target ? `${room.members.find(member=>member.id===target)?.nickname ?? "이 친구"}에게 투표하기` : "투표할 친구를 선택해 주세요"}</button>}</section>}
 
     {room.gameType === "relay" && room.status === "relay" && <section className="clay-surface mafia-panel"><div className="relay-turn-head"><div><h2>{room.relay?.myTurn ? room.relay.isGuesser ? "이제 정답을 맞혀 주세요!" : "지금은 내 그림 차례!" : `${room.turnName}님이 진행 중이에요`}</h2><p>{room.turnIndex + 1}/{room.memberCount}번째 차례 · {room.relay?.currentKind === "drawing" ? "그림 20초" : "정답 60초"}</p></div><span className="relay-turn-badge">{room.relay?.currentKind === "drawing" ? "이어 그리기" : "마지막 정답"}</span></div>
       <div className="relay-role-banner"><strong>{room.relay?.isGuesser ? "나는 마지막에 정답 맞히기" : `나는 그림 이어 그리기 · 그림 담당 ${room.relay?.drawerCount}명 중 한 명`}</strong><span>정답자 {room.members.find(m => m.id === room.relay?.guesserId)?.nickname} · 정답을 맞히면 정답자 100점, 그림 팀 총 100점을 나눠 받아요.</span></div>
       {room.relay?.myTurn ? room.relay.currentKind === "drawing" ? <><p>앞사람 그림 위에 내 선을 더해 주세요. 제시어를 글씨로 적지는 말아 주세요.</p><div className="mafia-word">{room.relay.promptWord}</div><DrawingBoard strokes={strokes} onChange={changeDrawing} aspect={aspect} onAspectChange={setAspect} onLiveStroke={streamStroke} lockedStrokes={lockedStrokes} maxNewStrokes={room.relay.strokeLimit} maxNewPoints={350} /><p className="relay-limit">내 차례에서 최대 {room.relay.strokeLimit}획 · 앞사람의 선은 지워지지 않아요.</p><button className="clay-primary mafia-wide" disabled={busy || seconds === 0 || strokes.length <= lockedStrokes} onClick={() => void act("relay_draw", { drawing: strokes, drawingAspect: aspect })}>다음 친구에게 그림 넘기기</button></> : <><p>친구들이 완성한 그림을 보고 원래 제시어를 맞혀 주세요. 정답은 한 번만 제출해요.</p>{room.relay.promptDrawing?.length ? <div className="relay-prompt-art"><StrokeArt strokes={room.relay.promptDrawing} aspect={room.relay.promptAspect ?? 500 / 340} /></div> : <p className="mafia-notice">그림이 아직 없어요. 떠오르는 단어를 적어 주세요.</p>}<form onSubmit={submitGuess} className="relay-guess-form"><label htmlFor="relay-guess">내 정답</label><input id="relay-guess" maxLength={30} required value={guess} onChange={e => setGuess(e.target.value)} placeholder="그림의 정답은?" /><button className="clay-primary" disabled={busy || seconds === 0 || !guess.trim()} type="submit">정답 제출하기</button></form></> : room.relay?.currentKind === "drawing" && room.relay.currentDrawerId ? <div className="relay-live-wait"><h3>{room.turnName}님이 그림을 이어 그리는 중</h3><p>{room.relay.isGuesser ? "완성될 그림을 미리 보세요. 제시어는 마지막 차례까지 비밀이에요." : <>제시어는 <strong>{room.relay.promptWord}</strong> · 내 차례가 오면 이 그림 위에 이어 그려요.</>}</p>{liveRelayPreview}</div> : <p className="mafia-notice">{room.turnName}님이 그림의 정답을 맞히는 중이에요. 결과를 기다려 주세요.</p>}
-      {canChat && <div className="relay-chat"><h3>그림 팀 채팅 <small>{chatConnected ? "연결됨" : "연결 중…"}</small></h3><p>정답자가 맞히는 동안 그림 담당끼리만 이야기할 수 있어요. 대화는 게임 결과에 남지 않아요.</p><div className="relay-chat-list" aria-live="polite">{chatMessages.length ? chatMessages.map(message => <p key={message.id} className={message.userId === me?.id ? "mine" : ""}><strong>{room.members.find(member => member.id === message.userId)?.nickname ?? "친구"}</strong><span>{message.text}</span></p>) : <span>아직 대화가 없어요.</span>}</div><form onSubmit={sendChat}><label className="sr-only" htmlFor="relay-chat-input">그림 팀에게 보낼 말</label><input id="relay-chat-input" value={chatText} maxLength={140} onChange={event => setChatText(event.target.value)} placeholder="그림 팀에게 한마디" /><button type="submit" disabled={!chatConnected || !chatText.trim()} aria-label="채팅 보내기"><Send size={17} /></button></form></div>}
+      {chatKind === "relay" && chatPanel}
     </section>}
 
-    {room.status === "finished" && <RoomResultDialog key={room.roundId} room={room} busy={busy} botBusy={botBusy} onAction={(action,values)=>void act(action,values)} onBotReady={()=>void botAction("ready",{ready:true})}/>}
-    {stateError && <div className="mafia-error" role="status">{stateError} <button type="button" onClick={() => { setStateError(""); setStateRetry(value => value + 1); }}>다시 연결</button></div>}
+    {room.status === "finished" && <RoomResultDialog key={room.roundId} room={room} busy={busy} botBusy={botBusy} reactions={roomReactions} reactionError={reactionError} chatPanel={chatPanel} canChat={chatConnected&&!chatSending} onReact={emoji=>{sendRoomReaction(emoji);sendChatText(emoji);}} onCloseRoom={()=>{if(window.confirm("방과 결과를 삭제하고 모든 참가자가 나갑니다. 방을 닫을까요?"))void act("close");}} onAction={(action,values)=>void act(action,values)} onBotReady={()=>void botAction("ready",{ready:true})}/>}
+    {stateError && <div className="mafia-error" role="status">{stateError} <button type="button" onClick={() => { clearStateError(); setStateRetry(value => value + 1); }}>다시 연결</button></div>}
     {error && <p className="mafia-error" role="alert">{error}</p>}
   </div>;
 }

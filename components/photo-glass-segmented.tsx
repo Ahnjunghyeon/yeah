@@ -33,7 +33,7 @@ export function PhotoGlassSegmented({ value, onChange }: { value: GameType; onCh
   function settle(index: number, commit: boolean) {
     clearTimer(); setPreview(index); changePhase("settling"); travel(centers.current[index]);
     if (commit && index !== selectedRef.current) { selectedRef.current = index; onChange(index ? "drawing" : "word"); }
-    timer.current = setTimeout(() => changePhase("idle"), reduced.current ? 0 : 360);
+    timer.current = setTimeout(() => changePhase("idle"), reduced.current ? 0 : 410);
   }
   useEffect(() => {
     const element = root.current; if (!element) return;
@@ -45,7 +45,15 @@ export function PhotoGlassSegmented({ value, onChange }: { value: GameType; onCh
     const observer = new ResizeObserver(measure); observer.observe(element); measure();
     return () => observer.disconnect();
   }, []);
-  useEffect(() => { selectedRef.current = selected; }, [selected]);
+  useEffect(() => {
+    if (selectedRef.current !== selected) {
+      selectedRef.current = selected;
+      setPreview(selected);
+      travel(centers.current[selected]);
+    }
+    // travel reads current refs and stays continuous when a parent changes selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {

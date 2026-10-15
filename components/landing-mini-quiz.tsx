@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Pencil, Type } from "lucide-react";
 
@@ -29,17 +29,11 @@ function UmbrellaDoodle() {
 }
 
 export function LandingMiniQuiz() {
-  const [type, setType] = useState<QuizType | null>(null);
+  const [type, setType] = useState<QuizType>("word");
   const [choice, setChoice] = useState<string | null>(null);
   const [status, setStatus] = useState<QuizStatus>("ready");
 
-  // Pick once per visit after hydration so the server and browser markup agree.
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setType(Math.random() < .5 ? "word" : "drawing"));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  const quiz = type ? quizzes[type] : null;
+  const quiz = quizzes[type];
   function switchType(next: QuizType) {
     setType(next);
     setChoice(null);
@@ -50,10 +44,11 @@ export function LandingMiniQuiz() {
     setStatus(choice === quiz.answer ? "correct" : "wrong");
   }
 
-  return <div className={`mini-quiz-card ${type ? `mini-quiz-${type}` : "mini-quiz-loading"}`} aria-label="체험용 미니 퀴즈">
+  return <div className={`mini-quiz-card mini-quiz-${type}`} aria-label="체험용 미니 퀴즈">
     <div className="mini-quiz-head">
       <strong>먼저 하나 풀어볼까요?</strong>
-      <div className="mini-quiz-types" role="group" aria-label="미니 퀴즈 종류">
+      <div className="mini-quiz-types" data-selected={type} role="group" aria-label="미니 퀴즈 종류">
+        <span className="mini-quiz-liquid-lens" aria-hidden="true" />
         <button type="button" aria-pressed={type === "word"} onClick={() => switchType("word")}><Type size={15} aria-hidden="true" /> 단어</button>
         <button type="button" aria-pressed={type === "drawing"} onClick={() => switchType("drawing")}><Pencil size={14} aria-hidden="true" /> 그림</button>
       </div>

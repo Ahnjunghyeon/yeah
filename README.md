@@ -1,8 +1,16 @@
 # 예? — Next.js + Supabase
 
+## 결과 리액션 업데이트 (2026-10-14)
+
+기존 채팅 마이그레이션까지 적용한 DB에는 **코드를 배포하기 전** Supabase SQL Editor에서 `db/migrations/20261014_room_result_reactions.sql`을 실행하세요. 결과 화면 이모티콘을 서버에서 참가자 확인 후 전송하고, 해당 방의 참가자만 전용 채널에서 받도록 바꿉니다. 기존 데이터는 삭제하지 않습니다. 자세한 적용 순서는 [ROOM_RESULT_REACTIONS_UPDATE.md](./ROOM_RESULT_REACTIONS_UPDATE.md)를 확인하세요.
+
+## 결과 채팅·입력 표시 업데이트 (2026-10-15)
+
+결과 대화와 입력 중 표시를 사용하려면 기존 방 채팅 SQL 이후 `db/migrations/20261014_room_result_reactions.sql`, `db/migrations/20261015_result_chat_typing.sql` 순서로 실행하고 배포하세요. 결과 채팅은 방 만료와 함께 사라지는 Realtime 전송이며 DB에 대화 내용을 보관하지 않습니다. 투표 시간이 끝나도 미투표 상태인 참가자는 무작위 대상에 표가 들어갑니다.
+
 ## 최신 업데이트 v19 (2026-10-14)
 
-**이번 버전은 `db/UPDATE_V19.sql`을 먼저 실행해야 합니다.** 상세 적용·검증·롤백 안내는 [UPDATE_V19.md](./UPDATE_V19.md)를 확인하세요. 아래 과거 업데이트 설명과 다르면 v19 안내가 우선합니다.
+**최신 추가 변경:** 기존 `db/UPDATE_V19.sql`까지 적용한 DB에는 배포 **전에** `db/migrations/20261014_room_prompts_and_chat.sql`도 실행해야 합니다. 새 단어 기록과 채팅 권한을 추가합니다. 자세한 내용은 [ROOM_PROMPTS_CHAT_UPDATE.md](./ROOM_PROMPTS_CHAT_UPDATE.md)를 확인하세요. 아래 과거 업데이트 설명보다 이 순서를 우선합니다.
 
 실시간 그림 체크포인트 복구, 상태 버전 비교, 8인 반응형 대기실, 결과 모달, 친구·접속자 초대, 홈 초대 수신 설정을 추가했습니다.
 
@@ -121,3 +129,7 @@ DB가 서울(`ap-northeast-2`)에 있는 현재 프로젝트에 맞춰 DB를 사
 - 기존 문제는 그대로 열 수 있지만 예전의 추가 직접 입력 힌트는 화면에 표시하지 않습니다.
 
 정답 요청이 느릴 경우 Vercel의 해당 배포 **Runtime Logs**와 함수 실행 리전을 확인합니다. 데이터베이스를 서울에 둔 채 함수가 기본 미국 리전에서 실행되면 SQL 호출 횟수만큼 장거리 왕복이 누적됩니다.
+# 실시간 그림 연결 진단 및 Cursor Ring 적용 메모
+
+진단 로그·복구 동작·그림 제시어 목록·첨부 Cursor Ring의 제한 적용과 라이선스 확인 경로는 [docs/REALTIME_DRAWING_AND_CURSOR_EFFECT.md](docs/REALTIME_DRAWING_AND_CURSOR_EFFECT.md)에 정리되어 있습니다.
+

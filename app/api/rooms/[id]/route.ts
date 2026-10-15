@@ -4,7 +4,7 @@ import { currentRoomUserId } from "@/lib/current-room-user";
 import { safeStrokes } from "@/lib/game";
 import { ensureProfile } from "@/lib/social";
 import { socialApiError } from "@/lib/social-api-error";
-import { advance, chooseWords, DRAW_TIME, isFriend, nextRelay, RELAY_TIME, relayDrawingAllowed, relayTurn, ROOM_LIFETIME, roomDb, roomError, roomMembers, validRoomId, type RelayEntry, type Room } from "@/lib/rooms";
+import { advance, chooseRoomWords, DRAW_TIME, isFriend, nextRelay, RELAY_TIME, relayDrawingAllowed, relayTurn, ROOM_LIFETIME, roomDb, roomError, roomMembers, validRoomId, type RelayEntry, type Room } from "@/lib/rooms";
 import { guessText } from "@/lib/rooms";
 import { roomResponse } from "@/lib/room-state";
 
@@ -82,13 +82,12 @@ export async function POST(request: Request, { params }: Ctx) {
       }
       if (action === "replay") {
         if (room.host_user_id !== userId || room.status !== "finished") return { error: "방장만 게임이 끝난 뒤 다시 시작할 수 있어요.", status: 403 };
-        const [seed, odd] = chooseWords();
         // Keep the last guesser for round-robin assignment; clear only this round's data.
         await tx`DELETE FROM room_live_drawings WHERE room_id=${id}`;
         await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
         await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
         if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
-        await tx`UPDATE game_rooms SET status='waiting',seed_word=${seed},odd_word=${room.game_type === "mafia" ? odd : null},
+        await tx`UPDATE game_rooms SET round_id=gen_random_uuid(),status='waiting',seed_word='',odd_word=NULL,
           odd_user_id=NULL,winner=NULL,phase_ends_at=NULL,turn_index=0,expires_at=${Date.now() + ROOM_LIFETIME} WHERE id=${id}`;
         return { ok: true };
       }
@@ -101,7 +100,8 @@ export async function POST(request: Request, { params }: Ctx) {
         const lastGuesserIndex = members.findIndex(m => m.user_id === room.guesser_user_id);
         const guesser = room.game_type === "relay"
           ? members[lastGuesserIndex < 0 ? randomInt(members.length) : (lastGuesserIndex + 1) % members.length].user_id : null;
-        const [newSeed, newOdd] = room.status === "finished" ? chooseWords() : [room.seed_word, room.odd_word];
+        // Pick when the round actually starts; every real participant shares the history.
+        const [newSeed, newOdd] = await chooseRoomWords(tx, members.filter(member => !member.is_bot).map(member => member.user_id));
         if (room.status === "finished") {
           await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
           await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;

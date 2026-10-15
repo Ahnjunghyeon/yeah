@@ -66,6 +66,7 @@ export async function roomResponse(id: string, userId: string) {
       commonWord: room.status === "finished" ? room.seed_word : null,
       oddWord: room.status === "finished" ? room.odd_word : null,
       me: me ? { id: userId, nickname: me.nickname, ready: me.ready, isHost: room.host_user_id === userId,
+        isMafia: room.game_type === "mafia" && (room.status === "drawing" || room.status === "voting") && room.odd_user_id === userId,
         submitted: me.drawing !== null, voted: me.vote_for !== null,
         myDrawing: room.status === "drawing" && me.drawing ? JSON.parse(me.drawing) : null,
         myDrawingAspect: room.status === "drawing" && me.drawing ? me.drawing_aspect : null,
