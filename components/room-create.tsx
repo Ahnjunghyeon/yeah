@@ -24,7 +24,7 @@ export function RoomCreate({ initialGameType = "mafia" }: { initialGameType?: "m
     } catch (cause) { setError(cause instanceof Error ? cause.message : "방을 만들지 못했어요."); setBusy(false); }
   }
 
-  return <><section className="clay-surface mafia-intro"><span className="mafia-mark game-mark"><GameIcon name={gameType} size={60} /></span><div><h1>방만들기</h1><p>그림 마피아나 그림 이어맞추기 중 하나를 골라 주세요. 공개방은 모든 회원에게, 친구방은 연결된 친구에게만 보여요.</p></div></section><form className="clay-surface mafia-create room-create" onSubmit={submit}>
+  return <><section className="clay-surface mafia-intro"><span className="mafia-mark game-mark"><GameIcon name={gameType} size={60} /></span><div><h1>방만들기</h1><p>게임과 공개 범위를 정해 주세요. 3~8명이 모이고 모두 준비하면 시작할 수 있어요. 전체방은 모든 회원에게, 친구방은 연결된 친구에게 보여요.</p></div></section><form className="clay-surface mafia-create room-create" onSubmit={submit}>
     <label htmlFor="room-title">방 이름</label>
     <input id="room-title" maxLength={30} minLength={2} required value={title} onChange={e => setTitle(e.target.value)} placeholder="예: 오늘 그림 센스 대결" />
     <fieldset><legend>게임 고르기</legend><div className="room-choice-grid">

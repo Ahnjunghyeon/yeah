@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (configured) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (user) redirect(nextPath);
+    if (user) redirect("/");
   }
 
   return <div className="app-shell landing-shell" data-ui-style="clay-pistachio">

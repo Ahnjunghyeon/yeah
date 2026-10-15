@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Bookmark, ListChecks, UserRound, UsersRound } from "lucide-react";
+import { ArrowRight, Bookmark, ListChecks, UserRound } from "lucide-react";
 import { currentUser, displayName } from "@/lib/current-user";
 import { db } from "@/lib/game";
 
@@ -29,7 +29,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className="account-links">
           <Link href="/records" className="clay-surface account-link"><ListChecks size={20} /><span><strong>내 기록</strong><small>내가 낸 문제와 맞힌 문제를 따로 볼 수 있어요.</small></span><ArrowRight size={18} /></Link>
           <Link href="/keeps" className="clay-surface account-link"><Bookmark size={20} /><span><strong>킵 보관함</strong><small>다시 보고 싶은 문제를 최대 5개 보관해요.</small></span><ArrowRight size={18} /></Link>
-          <Link href="/friends" className="clay-surface account-link"><UsersRound size={20} /><span><strong>내 친구</strong><small>친구를 찾아 게임방에 초대하거나 퀴즈를 보내 보세요.</small></span><ArrowRight size={18} /></Link>
         </div>
       </section>
     </main>

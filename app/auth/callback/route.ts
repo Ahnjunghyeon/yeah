@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { safeNextPath } from "@/lib/auth-path";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { ensureProfile } from "@/lib/social";
@@ -111,12 +110,7 @@ export async function GET(request: Request) {
           }
         }
 
-        return NextResponse.redirect(
-          new URL(
-            safeNextPath(url.searchParams.get("next")),
-            url.origin,
-          ),
-        );
+        return NextResponse.redirect(new URL("/", url.origin));
       }
 
       console.error("[profile-check] code-exchange-failed", {

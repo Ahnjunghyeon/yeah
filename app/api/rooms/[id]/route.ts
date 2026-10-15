@@ -70,13 +70,35 @@ export async function POST(request: Request, { params }: Ctx) {
         return { ok: true, stateVersion:Number(version.state_version) };
       }
       if (action === "leave") {
-        if (room.status !== "waiting") return { error: "시작한 게임에서는 방을 나갈 수 없어요.", status: 409 };
-        if (room.host_user_id === userId) await tx`DELETE FROM game_rooms WHERE id=${id}`;
-        else await tx`DELETE FROM game_members WHERE room_id=${id} AND user_id=${userId}`;
+        if (room.status === "waiting") {
+          if (room.host_user_id === userId) await tx`DELETE FROM game_rooms WHERE id=${id}`;
+          else await tx`DELETE FROM game_members WHERE room_id=${id} AND user_id=${userId}`;
+        } else if (room.status === "drawing" || room.status === "voting" || room.status === "relay") {
+          // Cancel the current round cleanly; remaining participants return to the lobby.
+          await tx`DELETE FROM game_members WHERE room_id=${id} AND user_id=${userId}`;
+          const [nextHost] = await tx<{ user_id: string }[]>`SELECT user_id FROM game_members WHERE room_id=${id} ORDER BY joined_at,user_id LIMIT 1`;
+          if (!nextHost) {
+            await tx`DELETE FROM game_rooms WHERE id=${id}`;
+            return { left: true };
+          }
+          await tx`DELETE FROM room_live_drawings WHERE room_id=${id}`;
+          await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
+          await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
+          if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
+          await tx`UPDATE game_rooms SET host_user_id=${room.host_user_id === userId ? nextHost.user_id : room.host_user_id},status='waiting',seed_word='',odd_word=NULL,odd_user_id=NULL,guesser_user_id=NULL,winner=NULL,phase_ends_at=NULL,turn_index=0,bot_run_until=0,expires_at=${Date.now() + ROOM_LIFETIME} WHERE id=${id}`;
+        } else {
+          await tx`DELETE FROM game_members WHERE room_id=${id} AND user_id=${userId}`;
+          if (room.host_user_id === userId) {
+            const [nextHost] = await tx<{ user_id: string }[]>`SELECT user_id FROM game_members WHERE room_id=${id} ORDER BY joined_at,user_id LIMIT 1`;
+            if (nextHost) await tx`UPDATE game_rooms SET host_user_id=${nextHost.user_id} WHERE id=${id}`;
+            else await tx`DELETE FROM game_rooms WHERE id=${id}`;
+          }
+        }
         return { left: true };
       }
       if (action === "close") {
         if (room.host_user_id !== userId) return { error: "방장만 방을 닫을 수 있어요.", status: 403 };
+        if (room.status === "drawing" || room.status === "voting" || room.status === "relay") return { error: "게임 진행 중에는 방을 닫을 수 없어요. 나가면 현재 판은 종료돼요.", status: 409 };
         await tx`DELETE FROM game_rooms WHERE id=${id}`;
         return { left: true };
       }

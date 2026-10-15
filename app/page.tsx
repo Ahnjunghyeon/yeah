@@ -30,7 +30,7 @@ export default function Home() {
 
       <RoomBrowser variant="preview" />
       <section className="home-quiz-preview" aria-labelledby="home-quiz-title">
-        <div className="home-preview-copy"><h2 id="home-quiz-title">단어 퀴즈도 가볍게 풀어볼까요?</h2><p>예?의 기존 퀴즈 기능을 체험하고 친구에게 문제를 내보세요.</p><Link href="/create">단어·그림 퀴즈 만들기 <ArrowRight size={16} aria-hidden="true" /></Link></div>
+        <div className="home-preview-copy"><h2 id="home-quiz-title">미니 퀴즈도 가볍게 풀어볼까요?</h2><p>로그인 없이 퀴즈를 먼저 체험하고, 마음에 들면 친구에게 내보세요.</p><Link href="/create">단어·그림 퀴즈 만들기 <ArrowRight size={16} aria-hidden="true" /></Link></div>
         <div className="landing-visual mini-quiz-wrap"><LandingMiniQuiz /></div>
       </section>
     </main>

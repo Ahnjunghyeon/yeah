@@ -23,6 +23,7 @@ export async function GET(request: Request) {
           p.nickname AS host_name,(SELECT COUNT(*)::int FROM game_members m WHERE m.room_id=r.id) AS member_count
           FROM game_rooms r JOIN user_profiles p ON p.user_id=r.host_user_id
           WHERE r.visibility='public' AND r.test_mode=false AND r.status='waiting' AND r.expires_at>${now}
+            AND (SELECT COUNT(*) FROM game_members m WHERE m.room_id=r.id)<8
           ORDER BY r.created_at DESC LIMIT 30`,
         userPromise,
       ]);
@@ -34,6 +35,7 @@ export async function GET(request: Request) {
         p.nickname AS host_name,(SELECT COUNT(*)::int FROM game_members m WHERE m.room_id=r.id) AS member_count
       FROM game_rooms r JOIN user_profiles p ON p.user_id=r.host_user_id
       WHERE r.visibility='friends' AND r.test_mode=false AND r.status='waiting' AND r.expires_at>${now}
+        AND (SELECT COUNT(*) FROM game_members m WHERE m.room_id=r.id)<8
         AND (r.host_user_id=${userId} OR EXISTS (SELECT 1 FROM friendships f
           WHERE f.status='accepted' AND f.user_low=LEAST(r.host_user_id,${userId}::uuid)
             AND f.user_high=GREATEST(r.host_user_id,${userId}::uuid)))

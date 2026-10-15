@@ -13,6 +13,7 @@ const destination = (item: Item) => item.kind === "room_invite" ? item.roomId ? 
 
 export function NotificationsPanel() {
   const [inbox, setInbox] = useState<Inbox | null>(null);
+  const [filter, setFilter] = useState<"all" | "unread">("all");
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; offset: number } | null>(null);
@@ -49,9 +50,11 @@ export function NotificationsPanel() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "알림을 삭제하지 못했어요."); }
     finally { setDeleting(false); }
   }
+  const visibleItems = (inbox?.items ?? []).filter(item => filter === "all" || !item.read);
   return <section className="clay-surface collection-panel notification-panel"><div className="collection-title"><h2>알림</h2><span>{inbox?.unread ?? 0}개 안 읽음</span></div>
+    {!!inbox?.items.length && <div className="notification-filters" role="group" aria-label="알림 보기"><button type="button" aria-pressed={filter === "all"} className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>전체 {inbox.items.length}</button><button type="button" aria-pressed={filter === "unread"} className={filter === "unread" ? "active" : ""} onClick={() => setFilter("unread")}>읽지 않음 {inbox.unread}</button></div>}
     {!!inbox?.items.length && <div className="notification-toolbar">{!!inbox.unread && <button type="button" className="notification-read-all" onClick={() => void markRead()}><CheckCheck size={16} /> 모두 읽음</button>}<button type="button" className="notification-delete-all" disabled={deleting} onClick={() => void remove()}><Trash2 size={16} /> 전체 삭제</button></div>}
-    {inbox?.items.length ? <ul className="notification-list">{inbox.items.map(item => <li key={item.id} className={`${item.read ? "" : "unread"} ${openId === item.id ? "is-open" : ""}`} onPointerDown={event => {
+    {inbox?.items.length ? visibleItems.length ? <ul className="notification-list">{visibleItems.map(item => <li key={item.id} className={`${item.read ? "" : "unread"} ${openId === item.id ? "is-open" : ""}`} onPointerDown={event => {
       if ((event.target as HTMLElement).closest("button")) return;
       gesture.current = { id: item.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, startOffset: openId === item.id ? 82 : 0, dragging: false, blockedId: "" };
     }} onPointerMove={event => {
@@ -84,7 +87,7 @@ export function NotificationsPanel() {
       if (gesture.current.blockedId === item.id) { event.preventDefault(); gesture.current.blockedId = ""; return; }
       if (openId === item.id) { event.preventDefault(); setOpenId(null); return; }
       void markRead(item.id);
-    }}><FriendFace friend={{ id: item.id, name: item.name, image: item.image }} /><span><strong>{description(item)}</strong><small>{new Date(item.createdAt).toLocaleString("ko-KR")}</small></span></Link></li>)}</ul> : <p className="collection-empty">{error ? "소식을 불러오지 못했어요." : inbox ? "아직 새로운 소식이 없어요." : "소식을 불러오는 중이에요."}</p>}
+    }}><FriendFace friend={{ id: item.id, name: item.name, image: item.image }} /><span><strong>{description(item)}</strong><small>{new Date(item.createdAt).toLocaleString("ko-KR")}</small></span></Link></li>)}</ul> : <p className="collection-empty">읽지 않은 알림이 없어요.</p> : <p className="collection-empty">{error ? "소식을 불러오지 못했어요." : inbox ? "아직 새로운 소식이 없어요." : "소식을 불러오는 중이에요."}</p>}
     {error && <p className="social-message" role="alert">{error}</p>}
   </section>;
 }
