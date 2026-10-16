@@ -19,18 +19,23 @@ export function RoomBrowser({ variant = "full" }: { variant?: "preview" | "full"
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const requestSeq = useRef(0);
+  const requestController = useRef<AbortController | null>(null);
+  const pendingRefresh = useRef<number | null>(null);
 
   const load = useCallback(async (quiet = false) => {
     const sequence = ++requestSeq.current;
+    requestController.current?.abort();
+    const controller = new AbortController();
+    requestController.current = controller;
     try {
-      const response = await fetch(`/api/rooms?scope=${scope}`, { cache: "no-store" });
+      const response = await fetch(`/api/rooms?scope=${scope}`, { cache: "no-store", signal: controller.signal });
       const payload = await response.json().catch(() => null);
-      if (sequence !== requestSeq.current) return;
+      if (sequence !== requestSeq.current || controller.signal.aborted) return;
       if (response.status === 401) { setSignedIn(false); setRooms([]); setError(""); return; }
       if (!response.ok || !payload?.rooms) throw new Error(payload?.error || "방 목록을 불러오지 못했어요.");
       setRooms(payload.rooms); setSignedIn(Boolean(payload.signedIn)); setError("");
-    } catch (cause) { if (sequence === requestSeq.current && !quiet) setError(cause instanceof Error ? cause.message : "연결을 확인해 주세요."); }
-    finally { setLoading(false); }
+    } catch (cause) { if (sequence === requestSeq.current && !controller.signal.aborted && !quiet) setError(cause instanceof Error ? cause.message : "연결을 확인해 주세요."); }
+    finally { if (sequence === requestSeq.current && !controller.signal.aborted) setLoading(false); }
   }, [scope]);
 
   useEffect(() => {
@@ -38,7 +43,7 @@ export function RoomBrowser({ variant = "full" }: { variant?: "preview" | "full"
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(true); }, preview ? 30000 : 20000);
     const visible = () => { if (document.visibilityState === "visible") void load(true); };
     document.addEventListener("visibilitychange", visible);
-    return () => { window.clearTimeout(initial); window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
+    return () => { window.clearTimeout(initial); window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); requestController.current?.abort(); if (pendingRefresh.current !== null) window.clearTimeout(pendingRefresh.current); };
   }, [load, preview]);
 
   useEffect(() => {
@@ -63,7 +68,13 @@ export function RoomBrowser({ variant = "full" }: { variant?: "preview" | "full"
       await supabase.realtime.setAuth(data.session.access_token);
       if (!active) return;
       channel = supabase.channel("ye-rooms", { config: { private: true } })
-        .on("broadcast", { event: "changed" }, () => void load(true))
+        .on("broadcast", { event: "changed" }, () => {
+          if (pendingRefresh.current !== null) return;
+          pendingRefresh.current = window.setTimeout(() => {
+            pendingRefresh.current = null;
+            if (document.visibilityState === "visible") void load(true);
+          }, 180);
+        })
         .subscribe();
     }).catch(() => {});
     return () => { active = false; if (channel) void supabase.removeChannel(channel); };

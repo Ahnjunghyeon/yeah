@@ -7,7 +7,7 @@ import { socialApiError } from "@/lib/social-api-error";
 
 export const runtime = "nodejs";
 type Ctx = { params: Promise<{ id: string }> };
-const EMOJI = new Set(["👏", "😂", "🫶", "😮", "🔥"]);
+const EMOJI = new Set(["👏", "😂", "😪", "😮", "🔥"]);
 
 export async function POST(request: Request, { params }: Ctx) {
   try {

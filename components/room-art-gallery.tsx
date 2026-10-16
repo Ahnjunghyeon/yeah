@@ -41,7 +41,7 @@ export const RoomArtGallery = memo(function RoomArtGallery({
   const selectByOffset = (offset: number) => {
     if (items.length < 2) return;
     const next = (activeIndex + offset + items.length) % items.length;
-    selectItem(items[next].id, false);
+    selectItem(items[next].id, true);
   };
 
   return <div className="room-art-viewer">
@@ -52,7 +52,7 @@ export const RoomArtGallery = memo(function RoomArtGallery({
         return <button key={item.id} type="button" aria-pressed={onItemSelect ? isActionSelected : item.id === art.id}
           aria-label={`${item.name}${isActionDisabled ? " · 투표할 수 없음" : isActionSelected ? " · 투표 대상으로 선택됨" : onItemSelect ? " · 그림 확인 및 투표 선택" : ""}`}
           className={`${isActionSelected ? "is-vote-target" : ""}${chatBubbles?.[item.id] ? " has-chat-bubble" : ""}`} onClick={() => selectItem(item.id)}>
-          {chatBubbles?.[item.id] && <span className={`room-art-chat-bubble${chatBubbles[item.id] === "···" ? " is-typing" : ""}`} aria-live="polite">{chatBubbles[item.id]}</span>}
+          {chatBubbles?.[item.id] && <span key={`${item.id}:${chatBubbles[item.id]}`} className={`room-art-chat-bubble${chatBubbles[item.id] === "···" ? " is-typing" : chatBubbles[item.id] === "+1" ? " is-chat-count" : " is-reaction"}`} aria-live="polite">{chatBubbles[item.id]}</span>}
           {item.image?.startsWith("https://")
             ? <Image src={item.image} width={30} height={30} alt="" unoptimized referrerPolicy="no-referrer" />
             : <span className="room-art-initial">{item.name.slice(0, 1)}</span>}

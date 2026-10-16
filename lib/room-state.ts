@@ -1,9 +1,19 @@
 import type { TransactionSql } from "postgres";
-import { safeStrokes } from "@/lib/game";
+import { safeStrokes, type Stroke } from "@/lib/game";
 import { friendPair } from "@/lib/social";
 import { advance, relayDrawers, relayResult, relayTurn, ROOM_SERIES_ROUNDS, roomDb, roomError, roomMembers, type Member, type RelayEntry, type Room } from "@/lib/rooms";
 
 const headers = { "Cache-Control": "no-store" };
+
+function storedDrawing(value: string | null) {
+  if (!value) return null;
+  try {
+    const strokes = safeStrokes(JSON.parse(value));
+    return strokes?.length ? strokes : null;
+  } catch {
+    return null;
+  }
+}
 
 async function membersFor(tx: TransactionSql, id: string) {
   return roomMembers(tx, id);
@@ -49,6 +59,16 @@ export async function roomResponse(id: string, userId: string) {
     const me = members.find(m => m.user_id === userId);
     if (!me && room.status !== "waiting") return roomError("이미 시작한 방이에요.", 403);
     const showDrawings = room.status === "voting" || room.status === "finished" || room.game_type === "mafia" && room.status === "drawing" && !!me?.drawing;
+    const drawingByUser = new Map(showDrawings && room.game_type === "mafia"
+      ? members.map(member => [member.user_id, storedDrawing(member.drawing)] as const)
+      : []);
+    const needsDrawingRecovery = [...drawingByUser.values()].some(strokes => !strokes);
+    const recoveredFrames = needsDrawingRecovery && (room.status === "voting" || room.status === "finished")
+      ? await sql<Array<{ user_id: string; strokes: Stroke[]; aspect: number }>>`SELECT actor_id::text AS user_id,strokes,aspect
+          FROM room_live_drawings WHERE room_id=${id} AND round_id=${room.round_id}
+            AND actor_id IN (SELECT user_id FROM game_members WHERE room_id=${id} UNION ALL SELECT bot_id FROM room_test_bots WHERE room_id=${id})`
+      : [];
+    const recoveredDrawingByUser = new Map(recoveredFrames.map(frame => [frame.user_id, frame]));
     const entries = room.game_type === "relay" && me && room.status === "finished"
       ? await sql<RelayEntry[]>`SELECT turn_index,COALESCE(bot_id,user_id) AS user_id,kind,word,drawing,drawing_aspect FROM relay_entries WHERE room_id=${id} ORDER BY turn_index`
       : room.game_type === "relay" && me && room.status === "relay"
@@ -60,13 +80,15 @@ export async function roomResponse(id: string, userId: string) {
     const previousDrawing = [...entries].reverse().find(e => e.kind === "drawing" && e.drawing);
     const drawingTurn = room.status === "relay" && room.turn_index < drawers.length;
     const canSeeRelayDrawing = !!me && (room.status === "relay" || room.status === "finished");
-    const sharedDrawing = canSeeRelayDrawing && previousDrawing?.drawing ? safeStrokes(JSON.parse(previousDrawing.drawing)) : null;
+    const sharedDrawing = canSeeRelayDrawing ? storedDrawing(previousDrawing?.drawing ?? null) : null;
     const final = room.status === "finished" && room.game_type === "relay" && room.guesser_user_id ? relayResult(room, members, entries) : null;
     const seriesRound = room.status === "finished" ? completedRounds : Math.min(completedRounds + 1, ROOM_SERIES_ROUNDS);
+    const pointsByUser = new Map<string, number>();
+    for (const score of storedScores) pointsByUser.set(score.user_id, (pointsByUser.get(score.user_id) ?? 0) + Number(score.points));
     const scores = members.map(member => ({
       userId: member.user_id,
       nickname: member.nickname,
-      points: storedScores.filter(score => score.user_id === member.user_id).reduce((total, score) => total + Number(score.points), 0),
+      points: pointsByUser.get(member.user_id) ?? 0,
     })).sort((a, b) => b.points - a.points || a.nickname.localeCompare(b.nickname));
     const roundScores = room.status === "finished"
       ? storedScores.filter(score => score.round_id === room.round_id).map(score => ({ userId: score.user_id, role: score.role, points: Number(score.points) }))
@@ -84,13 +106,17 @@ export async function roomResponse(id: string, userId: string) {
       me: me ? { id: userId, nickname: me.nickname, ready: me.ready, isHost: room.host_user_id === userId,
         isMafia: room.game_type === "mafia" && (room.status === "drawing" || room.status === "voting") && room.odd_user_id === userId,
         submitted: me.drawing !== null, voted: me.vote_for !== null,
-        myDrawing: room.status === "drawing" && me.drawing ? JSON.parse(me.drawing) : null,
+        myDrawing: room.status === "drawing" ? storedDrawing(me.drawing) : null,
         myDrawingAspect: room.status === "drawing" && me.drawing ? me.drawing_aspect : null,
         word: room.game_type === "mafia" && (room.status === "drawing" || room.status === "voting") ? (userId === room.odd_user_id ? room.odd_word : room.seed_word) : null } : null,
       canJoin: !room.test_mode && room.status === "waiting" && !me && members.length < 8,
-      members: members.map(m => ({ id: m.user_id, nickname: m.nickname, profileImage: m.profile_image?.startsWith("https://") ? m.profile_image : null, isHost: m.user_id === room.host_user_id, isBot: m.is_bot, ready: m.ready, submitted: m.drawing !== null, voted: m.vote_for !== null,
-        drawing: showDrawings && m.drawing ? JSON.parse(m.drawing) : null,
-        drawingAspect: showDrawings ? m.drawing_aspect : null, voteFor: room.status === "finished" ? m.vote_for : null })),
+      members: members.map(m => {
+        const drawing = showDrawings ? drawingByUser.get(m.user_id) ?? recoveredDrawingByUser.get(m.user_id)?.strokes ?? null : null;
+        return { id: m.user_id, nickname: m.nickname, profileImage: m.profile_image?.startsWith("https://") ? m.profile_image : null, isHost: m.user_id === room.host_user_id, isBot: m.is_bot, ready: m.ready, submitted: m.drawing !== null, voted: m.vote_for !== null,
+          drawing,
+          drawingAspect: showDrawings ? (drawing === recoveredDrawingByUser.get(m.user_id)?.strokes ? recoveredDrawingByUser.get(m.user_id)?.aspect : m.drawing_aspect) ?? m.drawing_aspect : null,
+          voteFor: room.status === "finished" ? m.vote_for : null };
+      }),
       relay: room.game_type === "relay" ? {
         currentKind: room.status === "relay" ? (drawingTurn ? "drawing" : "guess") : null,
         myTurn: activeTurn,
@@ -106,7 +132,7 @@ export async function roomResponse(id: string, userId: string) {
         seedWord: room.status === "finished" ? room.seed_word : null,
         final: final ? { guess: final.guess, correct: final.correct, scores: final.scores } : null,
         entries: room.status === "finished" ? entries.map(e => ({ turnIndex: e.turn_index, userId: e.user_id, kind: e.kind,
-          word: e.word, drawing: e.drawing ? JSON.parse(e.drawing) : null, drawingAspect: e.drawing_aspect })) : null,
+          word: e.word, drawing: storedDrawing(e.drawing), drawingAspect: e.drawing_aspect })) : null,
       } : null,
     }, { headers });
 }

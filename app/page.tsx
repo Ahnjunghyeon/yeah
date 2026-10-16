@@ -17,6 +17,7 @@ export default function Home() {
           <span className="game-first-kicker"><UsersRound size={16} aria-hidden="true" /> 친구들과 실시간 그림 게임</span>
           <h1 id="landing-title">그림으로 속이고,<br /><em>이어서 맞혀봐요.</em></h1>
           <p>그림 마피아에서 다른 단어를 받은 친구를 찾고,<br />이어그리기에서 한 그림을 함께 완성해요.</p>
+          <LandingMiniQuiz />
           <div className="landing-actions">
             <Link className="clay-primary landing-primary" href="/games">게임 시작 <ArrowRight size={18} aria-hidden="true" /></Link>
           </div>
@@ -29,10 +30,6 @@ export default function Home() {
       </section>
 
       <RoomBrowser variant="preview" />
-      <section className="home-quiz-preview" aria-labelledby="home-quiz-title">
-        <div className="home-preview-copy"><h2 id="home-quiz-title">단어 퀴즈도 가볍게 풀어볼까요?</h2><p>예?의 기존 퀴즈 기능을 체험하고 친구에게 문제를 내보세요.</p><Link href="/create">단어·그림 퀴즈 만들기 <ArrowRight size={16} aria-hidden="true" /></Link></div>
-        <div className="landing-visual mini-quiz-wrap"><LandingMiniQuiz /></div>
-      </section>
     </main>
 
   </div>;

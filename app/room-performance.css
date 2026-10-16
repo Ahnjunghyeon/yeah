@@ -82,7 +82,7 @@ html[data-ui-style="glass"] .room-phase-chat form{position:sticky;bottom:0;z-ind
 
 
 /* Five-round series progress and compact, fixed chat access during play. */
-.room-series-progress{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px;margin:16px 0 2px;color:var(--text-secondary);font-size:12px}
+.room-series-progress{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px;margin:0 0 2px;color:var(--text-secondary);font-size:12px}
 .room-series-progress strong{color:var(--text-primary);font-size:12px;font-variant-numeric:tabular-nums}
 .room-series-progress>div{grid-column:1/-1;height:5px;overflow:hidden;border-radius:999px;background:var(--surface-muted,#eeeaf3)}
 .room-series-progress i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8f73c6,#c5a9e5);transition:width .24s ease}
@@ -114,13 +114,13 @@ html[data-ui-style="glass"] .room-result-footer-meta .room-result-info{margin-le
 /* Lobby cards follow the compact horizontal demo while preserving host-only start flow. */
 html[data-ui-style="glass"] .room-lobby .room-seat{grid-template-columns:38px minmax(0,1fr);grid-template-rows:auto;align-items:center;gap:0 10px;min-height:66px;padding:9px 11px;text-align:left}
 html[data-ui-style="glass"] .room-lobby .room-seat-avatar,html[data-ui-style="glass"] .room-lobby .room-empty-avatar{grid-column:1;grid-row:1;width:38px;height:38px;border-radius:14px}
-html[data-ui-style="glass"] .room-lobby .room-seat-content{grid-column:2;grid-row:1;display:grid;gap:5px;min-width:0;padding-right:12px}
+html[data-ui-style="glass"] .room-lobby .room-seat-content{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding-right:12px}
 html[data-ui-style="glass"] .room-lobby .room-seat-name-line{display:flex;align-items:center;gap:6px;min-width:0;line-height:1.3}
-html[data-ui-style="glass"] .room-lobby .room-seat-name-line strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-html[data-ui-style="glass"] .room-lobby .room-seat-name-line em{flex:none;margin-left:2px;font-size:9px}
+html[data-ui-style="glass"] .room-lobby .room-seat-name-line strong{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+html[data-ui-style="glass"] .room-lobby .room-seat-name-line em{display:inline-block;flex:none;margin-left:2px;font-size:9px;white-space:nowrap}
 html[data-ui-style="glass"] .room-lobby .room-seat-host-badge,html[data-ui-style="glass"] .room-lobby .room-seat-type{flex:none;padding:3px 6px;border-radius:999px;background:#f2ecf8;color:#745792;font-size:9px;font-weight:750;white-space:nowrap}
 html[data-ui-style="glass"] .room-lobby .room-seat.is-host .room-seat-host-badge{background:#f6edd9;color:#92723a}
-html[data-ui-style="glass"] .room-lobby .room-seat-state{grid-column:2;grid-row:1;justify-self:start;align-self:end;margin:0;padding:0;background:transparent;color:var(--text-secondary);font-size:10px;line-height:1.2}
+html[data-ui-style="glass"] .room-lobby .room-seat-state{grid-column:auto;grid-row:auto;justify-self:start;align-self:flex-start;margin:0;padding:0;background:transparent;color:var(--text-secondary);font-size:10px;line-height:1.2}
 html[data-ui-style="glass"] .room-lobby .room-seat-state.ready{background:transparent;color:#4f8b63}
 html[data-ui-style="glass"] .room-lobby .room-seat.empty{grid-template-columns:38px minmax(0,1fr);justify-content:start;min-height:66px;text-align:left}
 html[data-ui-style="glass"] .room-lobby .room-seat .room-bot-remove{top:3px;right:3px;width:24px;height:24px;min-height:24px}
@@ -131,8 +131,9 @@ html[data-ui-style="glass"] .room-lobby .room-seat .room-bot-remove{top:3px;righ
  html[data-ui-style="glass"] .room-lobby .room-seat-content{gap:4px;padding-right:10px}
  html[data-ui-style="glass"] .room-lobby .room-seat-name-line{gap:4px}
  html[data-ui-style="glass"] .room-lobby .room-seat-name-line strong{font-size:11px}
+ html[data-ui-style="glass"] .room-lobby .room-seat-name-line em{font-size:9px}
  html[data-ui-style="glass"] .room-lobby .room-seat-host-badge,html[data-ui-style="glass"] .room-lobby .room-seat-type{padding:2px 5px;font-size:8px}
- html[data-ui-style="glass"] .room-lobby .room-seat-state{grid-column:2;grid-row:1;font-size:9px}
+html[data-ui-style="glass"] .room-lobby .room-seat-state{grid-column:auto;grid-row:auto;align-self:flex-start;font-size:9px}
  html[data-ui-style="glass"] .room-lobby .room-seat.empty{grid-template-columns:32px minmax(0,1fr);min-height:61px}
  .room-chat-dock.is-expanded{height:min(70dvh,600px);max-height:min(70dvh,600px)}
  .room-chat-dock .relay-chat-list{min-height:0;max-height:none}
@@ -174,3 +175,69 @@ html[data-ui-style="glass"] .room-lobby .room-seat .room-bot-remove{top:3px;righ
  .room-chat-dock-content .room-chat-transparency output{min-width:27px;font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){.room-chat-dock-content,.room-chat-dock-chevron{animation:none;transition:none}}
+
+/* Participant mini profile and live voting-chat badges. */
+.room-lobby .room-seat.is-profile-action{cursor:pointer;transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease}
+.room-lobby .room-seat.is-profile-action:hover{transform:translateY(-1px);border-color:#c9b9dc;box-shadow:0 7px 16px #49326718}
+.room-lobby .room-seat.is-profile-action:focus-visible{outline:3px solid #9b7ec544;outline-offset:2px}
+.room-member-dialog{position:fixed;left:50%;top:50%;z-index:501;width:min(340px,calc(100vw - 32px));padding:26px 22px 20px;transform:translate(-50%,-50%);border:1px solid #ffffffc9;border-radius:24px;background:linear-gradient(155deg,#fffefa,#f8f5fd);box-shadow:0 22px 70px #30203a35;text-align:center}
+.room-member-dialog .room-dialog-close{position:absolute;top:12px;right:12px}
+.room-member-profile-avatar{display:grid;place-items:center;width:72px;height:72px;margin:2px auto 12px;overflow:hidden;border-radius:24px;background:#e9e0f4;color:#694c8f;font-size:26px;font-weight:800}
+.room-member-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.room-member-dialog h2{margin:0 30px 3px;font-size:20px}
+.room-member-dialog p{min-height:20px;margin:12px 0 0;color:var(--text-secondary);font-size:12px;line-height:1.5}
+.room-member-profile-actions{display:flex;gap:8px;margin-top:18px}
+.room-member-profile-actions button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;flex:1;border:1px solid #e4dbea;border-radius:13px;background:#fff;color:#5e4b73;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.room-member-profile-actions button:first-child{border-color:#dfd3ec;background:#f4effa;color:#694b8d}
+.room-member-profile-actions button.is-block{border-color:#ecd4d9;background:#fff5f6;color:#a24b5d}
+.room-member-profile-actions button:disabled{opacity:.6;cursor:wait}
+.room-art-tabs button{position:relative;overflow:visible;padding-top:10px}
+.room-art-chat-bubble{position:absolute;z-index:3;left:50%;top:-13px;display:grid;place-items:center;min-width:29px;height:23px;padding:0 7px;transform:translateX(-50%);border:1px solid #e4d9ee;border-radius:999px;background:#fff;color:#755399;box-shadow:0 3px 10px #3521441d;font-size:11px;font-weight:850;line-height:1;pointer-events:none;animation:room-art-bubble-in .2s cubic-bezier(.2,1.4,.4,1) both}
+.room-art-chat-bubble.is-reaction{min-width:25px;width:25px;height:25px;padding:0;border:0;background:#fff8dc;font-size:17px}
+.room-art-chat-bubble.is-typing{min-width:30px;color:#817293}
+@keyframes room-art-bubble-in{from{opacity:0;transform:translate(-50%,4px) scale(.72)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.room-chat-dock .room-chat-dock-content .relay-chat-list,.room-chat-dock .room-chat-dock-content form{background-color:rgba(255,255,255,var(--chat-surface-alpha,.74))}
+.room-result-top-actions .room-close-action{width:38px!important;min-width:38px!important;height:38px;min-height:38px;padding:2px!important;flex-direction:column;gap:0;border:1px solid #e8c5cc!important;border-radius:13px;background:linear-gradient(180deg,#fff4f5,#ffe7eb)!important;color:#a53f55!important;font-size:8px!important;line-height:1.05;text-align:center;box-shadow:0 2px 6px #6e334414}
+.room-result-top-actions .room-close-action svg{width:14px;height:14px;flex:none}
+.room-result-top-actions .room-dialog-close{width:38px;height:38px}
+html[data-ui-style="glass"] .room-result-header-row .room-result-top-actions .room-close-action{font-size:8px!important;line-height:1.05}
+@media(max-width:600px){.room-art-tabs{padding-top:17px!important}}
+@media(prefers-reduced-motion:reduce){.room-seat.is-profile-action,.room-art-chat-bubble{animation:none;transition:none}}
+
+/* Responsive homepage game cards and compact in-hero quiz controls. */
+html[data-ui-style="glass"] .game-first-visual{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+html[data-ui-style="glass"] .game-first-tile{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr);align-content:center;gap:7px;padding:12px 10px}
+html[data-ui-style="glass"] .game-first-tile .game-icon-image{width:42px;height:42px}
+html[data-ui-style="glass"] .game-first-tile span{padding-right:8px}
+html[data-ui-style="glass"] .game-first-tile strong{font-size:13px;line-height:1.35;word-break:keep-all}
+html[data-ui-style="glass"] .game-first-tile small{font-size:10px;line-height:1.4}
+html[data-ui-style="glass"] .game-first-tile>svg{position:absolute;right:7px;top:7px;width:14px;height:14px}
+html[data-ui-style="glass"] .game-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+html[data-ui-style="glass"] .game-discovery-card{grid-template-columns:1fr;gap:8px;padding:12px}
+html[data-ui-style="glass"] .game-discovery-card .game-icon-image{width:46px;height:46px}
+html[data-ui-style="glass"] .game-discovery-card h2{font-size:16px}
+html[data-ui-style="glass"] .game-discovery-card p{font-size:12px}
+html[data-ui-style="glass"] .game-discovery-actions{grid-template-columns:1fr;gap:6px}
+html[data-ui-style="glass"] .game-discovery-card .game-discovery-actions a{min-height:40px;padding:7px 8px;font-size:11px}
+html[data-ui-style="glass"] .landing-hero-copy>.mini-quiz-card{min-height:0;margin-top:14px;padding:16px}
+html[data-ui-style="glass"] .mini-quiz-bottom{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+html[data-ui-style="glass"] .mini-quiz-create{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 9px;border:1px solid #d9d2ee;border-radius:12px;background:#fff;color:#5844c2;font-size:11px;font-weight:800;text-decoration:none;white-space:nowrap}
+html[data-ui-style="glass"] .mini-quiz-check{padding-inline:10px;white-space:nowrap}
+html[data-ui-style="glass"] .mini-quiz-create:focus-visible{outline:3px solid var(--brand-action);outline-offset:2px}
+html[data-ui-style="glass"] .mafia-role-tag.is-citizen{background:#edf8f0;border-color:#c5e2ce;color:#285d3c}
+html[data-ui-style="glass"] .mafia-role-tag.is-citizen .mafia-role-copy span{color:#4d7659}
+@media(max-width:430px){
+ html[data-ui-style="glass"] .landing-hero-copy>.mini-quiz-card{padding:12px}
+ html[data-ui-style="glass"] .mini-quiz-bottom{grid-template-columns:1fr 1fr}
+ html[data-ui-style="glass"] .mini-quiz-bottom>.mini-quiz-help,html[data-ui-style="glass"] .mini-quiz-bottom>.mini-quiz-feedback{grid-column:1/-1}
+ html[data-ui-style="glass"] .mini-quiz-check,html[data-ui-style="glass"] .mini-quiz-create{width:100%}
+ html[data-ui-style="glass"] .game-first-visual{gap:7px}
+ html[data-ui-style="glass"] .game-first-tile{grid-template-columns:32px minmax(0,1fr);gap:5px;padding:10px 7px}
+ html[data-ui-style="glass"] .game-first-tile .game-icon-image{width:32px;height:32px}
+ html[data-ui-style="glass"] .game-first-tile strong{font-size:11px}
+ html[data-ui-style="glass"] .game-first-tile small{font-size:9px}
+ html[data-ui-style="glass"] .game-discovery-grid{gap:8px}
+ html[data-ui-style="glass"] .game-discovery-card{padding:10px}
+ html[data-ui-style="glass"] .game-discovery-card h2{font-size:14px}
+ html[data-ui-style="glass"] .game-discovery-card p{font-size:11px}
+}

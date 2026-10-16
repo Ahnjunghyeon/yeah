@@ -70,6 +70,7 @@ export function LandingMiniQuiz() {
         <div className="mini-quiz-bottom">
           <span className={status === "wrong" ? "mini-quiz-feedback" : "mini-quiz-help"} role={status === "wrong" ? "status" : undefined}>{status === "wrong" ? "아쉽네요! 다른 답을 골라보세요." : "가볍게 골라보세요"}</span>
           <button type="button" className="mini-quiz-check" disabled={!choice} onClick={checkAnswer}>정답 확인</button>
+          <Link className="mini-quiz-create" href="/create">문제 만들기 <ArrowRight size={14} aria-hidden="true" /></Link>
         </div>
       </>}
     </> : <div className="mini-quiz-placeholder" aria-hidden="true" />}
