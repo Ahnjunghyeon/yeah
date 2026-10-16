@@ -241,3 +241,34 @@ html[data-ui-style="glass"] .mafia-role-tag.is-citizen .mafia-role-copy span{col
  html[data-ui-style="glass"] .game-discovery-card h2{font-size:14px}
  html[data-ui-style="glass"] .game-discovery-card p{font-size:11px}
 }
+
+/* Background opacity: 5% nearly transparent, 100% solid lavender. */
+.room-chat-backdrop{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.room-chat-dock,.room-chat-dock.is-expanded{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(213,210,221,var(--chat-surface-alpha,1))!important}
+.room-chat-dock .room-chat-dock-content{background:transparent}
+.room-chat-dock .room-chat-dock-content .relay-chat-list{background:rgba(231,229,236,var(--chat-surface-alpha,1))!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+.room-chat-dock .room-chat-dock-content form,
+.room-chat-dock .room-chat-quick-emojis>button{background:rgba(255,255,255,var(--chat-surface-alpha,1))!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+.room-chat-dock .room-chat-dock-content form input{background:transparent!important}
+
+/* Retain scrolling and touch swipes while hiding the platform scrollbar. */
+html,body,.room-result-dialog,.room-result-body,.relay-chat-list{scrollbar-width:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,
+.room-result-dialog::-webkit-scrollbar,.room-result-body::-webkit-scrollbar,
+.relay-chat-list::-webkit-scrollbar{display:none}
+
+/* Four compact playable previews share the original glass selector. */
+html[data-ui-style="glass"] .landing-hero{display:block}
+html[data-ui-style="glass"] .landing-hero-copy{max-width:760px;margin-inline:auto}
+html[data-ui-style="glass"] .mini-quiz-head{flex-wrap:wrap}
+html[data-ui-style="glass"] .mini-quiz-types{width:100%;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px}
+html[data-ui-style="glass"] .mini-quiz-types button{min-width:0;padding-inline:3px;white-space:nowrap;font-size:clamp(9px,2.6vw,11px)}
+html[data-ui-style="glass"] .mini-quiz-types .mini-quiz-liquid-lens{width:calc((100% - 6px)/4)}
+html[data-ui-style="glass"] .mini-quiz-types[data-selected="relay"] .mini-quiz-liquid-lens{transform:translateX(100%)}
+html[data-ui-style="glass"] .mini-quiz-types[data-selected="word"] .mini-quiz-liquid-lens{transform:translateX(200%)}
+html[data-ui-style="glass"] .mini-quiz-types[data-selected="drawing"] .mini-quiz-liquid-lens{transform:translateX(300%)}
+html[data-ui-style="glass"] .mini-quiz-game-doodle{width:min(100%,260px);height:88px;overflow:visible}
+html[data-ui-style="glass"] .mini-quiz-bicycle{height:96px}
+html[data-ui-style="glass"] .mini-quiz-create:disabled{font-family:inherit;opacity:.45;cursor:not-allowed}
+@media(max-width:700px){html[data-ui-style="glass"] .mini-quiz-game-doodle{height:76px}html[data-ui-style="glass"] .mini-quiz-bicycle{height:84px}}
+@media(max-width:380px){html[data-ui-style="glass"] .mini-quiz-types button svg{display:none}}

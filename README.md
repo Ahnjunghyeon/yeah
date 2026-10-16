@@ -2,6 +2,8 @@
 
 ## 결과 리액션 업데이트 (2026-10-14)
 
+**채팅 복구 업데이트:** 배포 전 Supabase SQL Editor에서 `db/migrations/20261016_room_chat_history.sql`을 실행하세요. 최근 40개 메시지를 방 참가자에게만 조회해 연결이 끊긴 뒤 다시 보여줍니다. 채팅 행은 방이 삭제될 때 함께 삭제됩니다. SQL 적용 전에도 기존 실시간 전송은 유지되지만 놓친 메시지의 복원은 되지 않습니다.
+
 기존 채팅 마이그레이션까지 적용한 DB에는 **코드를 배포하기 전** Supabase SQL Editor에서 `db/migrations/20261014_room_result_reactions.sql`을 실행하세요. 결과 화면 이모티콘을 서버에서 참가자 확인 후 전송하고, 해당 방의 참가자만 전용 채널에서 받도록 바꿉니다. 기존 데이터는 삭제하지 않습니다. 자세한 적용 순서는 [ROOM_RESULT_REACTIONS_UPDATE.md](./ROOM_RESULT_REACTIONS_UPDATE.md)를 확인하세요.
 
 ## 결과 채팅·입력 표시 업데이트 (2026-10-15)

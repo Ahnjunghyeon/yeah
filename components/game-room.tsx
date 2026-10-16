@@ -22,7 +22,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 type Member = { id: string; nickname: string; profileImage: string | null; isHost: boolean; isBot: boolean; ready: boolean; submitted: boolean; voted: boolean; drawing: Stroke[] | null; drawingAspect: number | null; voteFor: string | null };
 type LiveDrawing = { version?: number; strokes: Stroke[]; active: Stroke | null; aspect: number };
 type ArtPayload = { roundId?: unknown; turnIndex?: unknown; version?: unknown; active?: unknown; userId?: unknown; strokes?: unknown; stroke?: unknown; index?: unknown; aspect?: unknown };
-type ChatMessage = { id: string; userId: string; text: string; roundId: string; turnIndex: number; kind: RoomChatKind; status?: "sending" | "failed" };
+type ChatMessage = { id: string; userId: string; text: string; roundId: string; turnIndex: number; kind: RoomChatKind; createdAt?: number; status?: "sending" | "failed" };
 const ROOM_REACTIONS = ["👏", "😂", "😪", "😮", "🔥"] as const;
 const MemoDrawingBoard = memo(DrawingBoard);
 const RoomChatComposer = memo(function RoomChatComposer({
@@ -125,8 +125,8 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const chatInFlight = useRef(false);
   const chatLifecycle = useRef<Promise<unknown>>(Promise.resolve());
   const chatErrorTimer = useRef<number | null>(null);
-  const [chatExpanded, setChatExpanded] = useState(false);
-  const [chatTransparency, setChatTransparency] = useState(40);
+  const [chatExpandedPhase, setChatExpandedPhase] = useState<string | null>(null);
+  const [chatOpacity, setChatOpacity] = useState(100);
   const [chatPortalReady, setChatPortalReady] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setChatPortalReady(true), 0); return () => window.clearTimeout(timer); }, []);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -243,7 +243,10 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
         if (payload.relay?.promptAspect) { aspectRef.current = payload.relay.promptAspect; setAspect(payload.relay.promptAspect); }
         setLiveDrawings(previous => keepSubmittedMafiaFrames ? previous : payload.relay?.currentDrawerId && base.length ? { [payload.relay.currentDrawerId]: { strokes: base, active: null, aspect: payload.relay.promptAspect ?? 500 / 340 } } : {});
         setGuess(""); setTarget("");
-        setChatMessages([]); setChatError(""); setTypingUsers({}); setRoomReactions([]); setReactionError(""); setVoteChatBubbles({});
+        // Drawing and voting share a chat topic. Keep this round's messages.
+        if (previousRoom?.roundId !== payload.roundId || previousRoom?.gameType !== "mafia"
+          || previousRoom.status !== "drawing" || payload.status !== "voting") setChatMessages([]);
+        setChatError(""); setTypingUsers({}); setRoomReactions([]); setReactionError(""); setVoteChatBubbles({});
         if (payload.gameType === "relay" && payload.relay?.currentKind === "drawing" && !payload.relay.myTurn && !payload.relay.isGuesser)
           void stateChannel.current?.httpSend("snapshot-request", {}).catch(() => {});
       }
@@ -310,8 +313,35 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
       : room?.gameType === "mafia" && (room.status === "voting" || room.status === "drawing" && room.me?.submitted) ? "mafia"
         : room?.gameType === "relay" && room.status === "relay" && room.relay?.currentKind === "guess" && !room.relay.isGuesser ? "relay"
           : null;
-  useEffect(() => { const timer = window.setTimeout(() => setChatExpanded(false), 0); return () => window.clearTimeout(timer); }, [chatKind]);
+  const chatPhase = `${room?.roundId ?? ""}:${room?.status ?? ""}:${room?.turnIndex ?? ""}:${chatKind ?? ""}`;
+  const chatExpanded = chatExpandedPhase === chatPhase;
   const chatTopic = chatKind && room ? roomChatTopic(id, room.roundId, chatKind) : null;
+  const loadChatHistory = useCallback(async (roundId: string, kind: RoomChatKind) => {
+    try {
+      const response = await fetch(`/api/rooms/${id}/chat?kind=${encodeURIComponent(kind)}&roundId=${encodeURIComponent(roundId)}`, { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!Array.isArray(data?.messages) || roomRef.current?.roundId !== roundId) return;
+      setChatMessages(previous => {
+        const merged = new Map<string, ChatMessage>();
+        for (const message of data.messages as ChatMessage[]) {
+          if (typeof message.id === "string" && message.roundId === roundId && message.kind === kind) merged.set(message.id, message);
+        }
+        for (const message of previous) if (message.roundId === roundId && message.kind === kind)
+          merged.set(message.id, message.status ? message : merged.get(message.id) ?? message);
+        return [...merged.values()].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0)).slice(-40);
+      });
+    } catch { /* Realtime and optimistic messages remain available. */ }
+  }, [id]);
+  useEffect(() => {
+    if (!chatKind || !room?.roundId || !chatExpanded) return;
+    const roundId = room.roundId;
+    const initial = window.setTimeout(() => void loadChatHistory(roundId, chatKind), 0);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadChatHistory(roundId, chatKind);
+    }, chatConnected ? 12_000 : 4_000);
+    return () => { window.clearTimeout(initial); window.clearInterval(timer); };
+  }, [chatKind, room?.roundId, room?.status, chatExpanded, chatConnected, loadChatHistory]);
   const galleryMembers = room?.members;
   const galleryMeId = room?.me?.id;
   const galleryGame = room?.gameType;
@@ -604,7 +634,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     const text=rawText.trim(),current=roomRef.current;
     if(!chatKind||chatInFlight.current||!text||text.length>140||!current?.me)return;
     const roundId=current.roundId,turnIndex=current.turnIndex,clientId=retryId ?? crypto.randomUUID();
-    const pending:ChatMessage={id:clientId,userId:current.me.id,text,roundId,turnIndex,kind:chatKind,status:"sending"};
+    const pending:ChatMessage={id:clientId,userId:current.me.id,text,roundId,turnIndex,kind:chatKind,createdAt:Date.now(),status:"sending"};
     chatInFlight.current=true;setChatSending(true);setChatError("");
     setChatMessages(previous=>previous.some(item=>item.id===clientId)
       ? previous.map(item=>item.id===clientId?pending:item)
@@ -869,15 +899,15 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     : room.relay?.sharedDrawing?.length ? <StrokeArt strokes={room.relay.sharedDrawing} aspect={room.relay.promptAspect ?? 500 / 340} />
       : <DrawingStreamPlaceholder title={artConnected ? "그림을 불러오는 중" : "그림 연결을 확인하고 있어요"} detail={artConnected ? "첫 선이 그려지면 여기에 바로 보여요." : "잠시 뒤 DB 복구 경로도 확인합니다."} />;
   const chatTitle = chatKind === "lobby" ? "대기실 채팅" : chatKind === "mafia" ? room.status === "voting" ? "투표 중 채팅" : "그림 제출 후 채팅" : "그림 팀 채팅";
-  const chatPanel = chatKind && me ? <div className={`relay-chat room-phase-chat room-chat-dock ${chatExpanded ? "is-expanded" : ""}`} style={{ "--chat-surface-alpha": 0.96 - chatTransparency * 0.0054 } as CSSProperties}>
-    <button type="button" className="room-chat-dock-trigger" onClick={() => setChatExpanded(value => !value)} aria-expanded={chatExpanded} aria-controls="room-chat-dock-content">
+  const chatPanel = chatKind && me ? <div className={`relay-chat room-phase-chat room-chat-dock ${chatExpanded ? "is-expanded" : ""}`} style={{ "--chat-surface-alpha": chatOpacity / 100 } as CSSProperties}>
+    <button type="button" className="room-chat-dock-trigger" onClick={() => setChatExpandedPhase(value => value === chatPhase ? null : chatPhase)} aria-expanded={chatExpanded} aria-controls="room-chat-dock-content">
       <span className="room-chat-dock-grip" aria-hidden="true"/><span className="room-chat-dock-trigger-copy"><strong>{chatTitle}</strong><small>{chatConnected ? "눌러서 대화 보기 · 실시간 연결됨" : chatError ? "눌러서 대화 보기 · 연결 확인 중" : "눌러서 대화 보기 · 연결 중"}</small></span>
       {chatMessages.length > 0 && <span className="room-chat-message-count" aria-label={`${chatMessages.length}개 메시지`}>{chatMessages.length}</span>}<span className="room-chat-dock-chevron" aria-hidden="true">⌃</span>
     </button>
     {chatExpanded && <div className="room-chat-dock-content" id="room-chat-dock-content">
       <div className="relay-chat-list" aria-live="polite">{chatMessages.length ? chatMessages.map(message => <p key={message.id} className={`${message.userId === me.id ? "mine" : ""} ${message.status ? `chat-${message.status}` : ""}`}><strong>{room.members.find(member => member.id === message.userId)?.nickname ?? "친구"}</strong><span>{message.text}</span>{message.status === "sending" && <small className="room-chat-pending" role="status">보내는 중…</small>}{message.status === "failed" && <button type="button" className="room-chat-retry" onClick={() => sendChatText(message.text, message.id)}>전송 실패 · 다시 보내기</button>}</p>) : <span>아직 대화가 없어요.</span>}{Object.keys(typingUsers).filter(userId=>userId!==me.id).map(userId=><p className="room-typing" key={`typing-${userId}`}><strong>{room.members.find(member=>member.id===userId)?.nickname??"친구"}</strong><span aria-label="입력 중"><i/><i/><i/></span></p>)}</div>
       <RoomChatComposer key={`${id}:${room.roundId}:${room.turnIndex}:${chatKind}`} disabled={chatSending} onSend={sendChatText} onTyping={notifyTyping} />
-      <div className="room-chat-quick-emojis" aria-label="빠른 이모티콘">{ROOM_REACTIONS.map(emoji=><button key={emoji} type="button" disabled={chatSending} aria-label={`${emoji} 채팅 보내기`} onClick={()=>sendChatText(emoji)}>{emoji}</button>)}<label className="room-chat-transparency"><span>투명도</span><input type="range" min="0" max="100" step="1" value={chatTransparency} onChange={event => setChatTransparency(Number(event.target.value))} aria-label="채팅창 배경 투명도"/><output>{chatTransparency}%</output></label></div>
+      <div className="room-chat-quick-emojis" aria-label="빠른 이모티콘">{ROOM_REACTIONS.map(emoji=><button key={emoji} type="button" disabled={chatSending} aria-label={`${emoji} 채팅 보내기`} onClick={()=>sendChatText(emoji)}>{emoji}</button>)}<label className="room-chat-transparency"><span>불투명도</span><input type="range" min="5" max="100" step="1" value={chatOpacity} onChange={event => setChatOpacity(Number(event.target.value))} aria-label="채팅창 배경 불투명도"/><output>{chatOpacity}%</output></label></div>
       {chatError && <p className="room-chat-error" role="status">{chatError} {!chatConnected && <button type="button" onClick={() => { setChatError(""); setChatRetry(value => value + 1); }}>다시 연결</button>}</p>}
     </div>}
   </div> : null;
@@ -913,7 +943,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
 
     {room.status === "finished" && <RoomResultDialog key={room.roundId} room={room} busy={busy} botBusy={botBusy} reactions={roomReactions} reactionError={reactionError} onReaction={sendRoomReaction} onCloseRoom={()=>{if(window.confirm("방과 결과를 삭제하고 모든 참가자가 나갑니다. 방을 닫을까요?"))void act("close");}} onAction={(action,values)=>void act(action,values)} onBotReady={()=>void botAction("ready",{ready:true})}/>}
     <Dialog.Root open={!!selectedMember} onOpenChange={open => { if (!open) setSelectedMember(null); }}><Dialog.Portal><Dialog.Overlay className="room-dialog-overlay"/><Dialog.Content className="room-member-dialog"><Dialog.Close className="room-dialog-close" aria-label="프로필 닫기"><X size={20}/></Dialog.Close>{selectedMember && <><div className="room-member-profile-avatar">{selectedMember.profileImage ? <Image src={selectedMember.profileImage} alt="" width={72} height={72} unoptimized referrerPolicy="no-referrer"/> : selectedMember.nickname.slice(0,1)}</div><Dialog.Title>{selectedMember.nickname}</Dialog.Title><Dialog.Description>같은 방에서 만난 친구</Dialog.Description><div className="room-member-profile-actions"><button type="button" disabled={memberActionBusy} onClick={() => void memberAction("friend")}><UserPlus size={16}/>{memberActionBusy ? "처리 중…" : "친구 추가"}</button><button type="button" className="is-block" disabled={memberActionBusy} onClick={() => void memberAction("block")}><Ban size={16}/>차단</button></div>{memberActionMessage && <p role="status">{memberActionMessage}</p>}</>}</Dialog.Content></Dialog.Portal></Dialog.Root>
-    {room.status !== "finished" && chatPanel && chatPortalReady ? createPortal(<>{chatExpanded && <button type="button" className="room-chat-backdrop" aria-label="채팅 접기" onClick={() => setChatExpanded(false)} />}{chatPanel}</>, document.body) : null}
+    {room.status !== "finished" && chatPanel && chatPortalReady ? createPortal(<>{chatExpanded && <button type="button" className="room-chat-backdrop" aria-label="채팅 접기" onClick={() => setChatExpandedPhase(null)} />}{chatPanel}</>, document.body) : null}
     {stateError && <div className="mafia-error" role="status">{stateError} <button type="button" onClick={() => { clearStateError(); setStateRetry(value => value + 1); }}>다시 연결</button></div>}
     {error && <p className="mafia-error" role="alert">{error}</p>}
   </div>;
