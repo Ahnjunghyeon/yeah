@@ -13,6 +13,7 @@ export const VOTE_TIME = 90_000;
 export const RELAY_TIME = 20_000;
 export const RELAY_GUESS_TIME = 60_000;
 export const RELAY_STROKES_PER_PERSON = 12;
+export const ROOM_SERIES_ROUNDS = 5;
 export const validRoomId = (id: string) => /^[0-9a-f]{18}$/.test(id);
 
 export type RoomType = "mafia" | "relay";
@@ -47,6 +48,10 @@ export async function nextRelay(tx: TransactionSql, room: Room, members: Member[
   const next = room.turn_index + 1;
   const ends = next >= members.length - 1 ? RELAY_GUESS_TIME : RELAY_TIME;
   if (next >= members.length) {
+    const entries = await tx<RelayEntry[]>`SELECT turn_index,COALESCE(bot_id,user_id) AS user_id,kind,word,drawing,drawing_aspect
+      FROM relay_entries WHERE room_id=${room.id} ORDER BY turn_index`;
+    const result = relayResult(room, members, entries);
+    await saveRoundScores(tx, room, members, result.scores, "relay");
     room.status = "finished"; room.phase_ends_at = null;
     room.expires_at = String(Date.now() + RESULT_LIFETIME);
     await tx`UPDATE game_rooms SET status='finished',phase_ends_at=NULL,expires_at=${room.expires_at} WHERE id=${room.id}`;
@@ -64,7 +69,7 @@ export function relayResult(room: Room, members: Member[], entries: RelayEntry[]
   const correct = !!guess && normalizeAnswer(guess) === normalizeAnswer(room.seed_word);
   const scores = members.map(member => {
     if (!correct) return { userId: member.user_id, points: 0 };
-    if (member.user_id === room.guesser_user_id) return { userId: member.user_id, points: 100 };
+    if (member.user_id === room.guesser_user_id) return { userId: member.user_id, points: 70 };
     const position = drawers.findIndex(m => m.user_id === member.user_id);
     const entry = entries.find(e => e.kind === "drawing" && e.user_id === member.user_id);
     const previous = entries.filter(e => e.kind === "drawing" && e.turn_index < (entry?.turn_index ?? 0)).at(-1);
@@ -175,6 +180,24 @@ export function mafiaWinner(members: Member[], oddId: string) {
   return oddVotes > 0 && [...votes].every(([id, total]) => id === oddId || oddVotes > total) ? "players" as const : "mafia" as const;
 }
 
+export async function saveRoundScores(
+  tx: TransactionSql,
+  room: Room,
+  members: Member[],
+  results: { userId: string; points: number }[],
+  gameType: RoomType,
+) {
+  const points = new Map(results.map(result => [result.userId, result.points]));
+  for (const member of members) {
+    const role = gameType === "mafia"
+      ? member.user_id === room.odd_user_id ? "mafia" : "citizen"
+      : member.user_id === room.guesser_user_id ? "guesser" : "drawer";
+    await tx`INSERT INTO room_round_scores(room_id,round_id,user_id,game_type,role,points,created_at)
+      VALUES (${room.id},${room.round_id}::uuid,${member.user_id}::uuid,${gameType},${role},${points.get(member.user_id) ?? 0},${Date.now()})
+      ON CONFLICT(room_id,round_id,user_id) DO NOTHING`;
+  }
+}
+
 export async function advance(tx: TransactionSql, room: Room, members: Member[]) {
   const now = Date.now();
   if (room.status === "drawing" && (Number(room.phase_ends_at) <= now || members.every(m => m.drawing !== null))) {
@@ -196,6 +219,13 @@ export async function advance(tx: TransactionSql, room: Room, members: Member[])
     }
     room.status = "finished";
     room.winner = mafiaWinner(members, room.odd_user_id!);
+    const roundScores = members.map(member => ({
+      userId: member.user_id,
+      points: room.winner === "mafia"
+        ? member.user_id === room.odd_user_id ? 100 : 0
+        : member.user_id === room.odd_user_id ? 0 : 50,
+    }));
+    await saveRoundScores(tx, room, members, roundScores, "mafia");
     room.phase_ends_at = null;
     room.expires_at = String(now + RESULT_LIFETIME);
     await tx`UPDATE game_rooms SET status='finished',winner=${room.winner},phase_ends_at=NULL,expires_at=${room.expires_at} WHERE id=${room.id}`;

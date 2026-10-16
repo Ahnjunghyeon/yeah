@@ -71,6 +71,14 @@ CREATE TABLE IF NOT EXISTS friendships (
   CHECK (requested_by IN (user_low,user_high))
 );
 CREATE INDEX IF NOT EXISTS friendships_high_idx ON friendships(user_high,status);
+CREATE TABLE IF NOT EXISTS user_blocks (
+  blocker_id UUID NOT NULL REFERENCES user_profiles(user_id) ON DELETE CASCADE,
+  blocked_id UUID NOT NULL REFERENCES user_profiles(user_id) ON DELETE CASCADE,
+  created_at BIGINT NOT NULL,
+  PRIMARY KEY (blocker_id,blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+CREATE INDEX IF NOT EXISTS user_blocks_blocked_idx ON user_blocks(blocked_id,blocker_id);
 CREATE TABLE IF NOT EXISTS question_invitations (
   question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
   sender_id UUID NOT NULL REFERENCES user_profiles(user_id) ON DELETE CASCADE,
@@ -91,6 +99,7 @@ CREATE TABLE IF NOT EXISTS app_notifications (
 CREATE INDEX IF NOT EXISTS app_notifications_inbox_idx ON app_notifications(recipient_id,created_at DESC);
 ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE friendships ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE question_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_notifications ENABLE ROW LEVEL SECURITY;
 
@@ -112,6 +121,19 @@ CREATE TABLE IF NOT EXISTS game_rooms (
   created_at BIGINT NOT NULL,
   expires_at BIGINT NOT NULL
 );
+-- One score row per participant and round; test bots use generated UUIDs too.
+CREATE TABLE IF NOT EXISTS public.room_round_scores (
+  room_id TEXT NOT NULL REFERENCES public.game_rooms(id) ON DELETE CASCADE,
+  round_id UUID NOT NULL,
+  user_id UUID NOT NULL,
+  game_type TEXT NOT NULL CHECK (game_type IN ('mafia','relay')),
+  role TEXT NOT NULL CHECK (role IN ('mafia','citizen','guesser','drawer')),
+  points INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
+  created_at BIGINT NOT NULL,
+  PRIMARY KEY (room_id, round_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS room_round_scores_room_user_idx ON public.room_round_scores(room_id,user_id,created_at DESC);
+ALTER TABLE public.room_round_scores ENABLE ROW LEVEL SECURITY;
 CREATE TABLE IF NOT EXISTS game_members (
   room_id TEXT NOT NULL REFERENCES game_rooms(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES user_profiles(user_id) ON DELETE CASCADE,

@@ -2,8 +2,6 @@ import { db, jsonError } from "@/lib/game";
 import { currentUser, solverDisplayName } from "@/lib/current-user";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
-
 type Row = { id: string; type: string; topic: string; hint: string; drawing: string | null; drawing_aspect: number; creator: string; anonymous: boolean; created_at: string; user_id: string | null };
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {

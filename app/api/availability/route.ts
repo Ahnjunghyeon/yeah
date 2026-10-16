@@ -2,7 +2,6 @@ import { currentRoomUserId } from "@/lib/current-room-user";
 import { roomDb, roomError } from "@/lib/rooms";
 import { socialApiError } from "@/lib/social-api-error";
 export const runtime="nodejs";
-export const preferredRegion="icn1";
 const headers={"Cache-Control":"no-store"};
 async function status(userId:string){
   const [profile]=await roomDb()`SELECT allow_room_invites FROM user_profiles WHERE user_id=${userId}`;

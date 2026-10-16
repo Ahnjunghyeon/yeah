@@ -2,8 +2,6 @@ import { db, hashToken, jsonError, normalizeAnswer, randomToken, safeStrokes } f
 import { currentUser } from "@/lib/current-user";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
-
 export async function POST(request: Request) {
   if (Number(request.headers.get("content-length")) > 128_000) return jsonError("그림 데이터가 너무 커요.", 413);
   let body: Record<string, unknown>;

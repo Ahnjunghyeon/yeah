@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, FileText, Move, ShieldCheck } from "lucide-react";
+import { Bell, FileText, Move, ShieldCheck, UserRoundX } from "lucide-react";
 import { defaults, readPreferences, savePreferences, type Preferences } from "@/lib/user-preferences";
 import { InvitePreference } from "@/components/room-presence";
 
@@ -25,6 +25,7 @@ export function SettingsPanel({ name, image, email }: { name: string; image: str
       <p className="settings-help">이 설정은 지금 사용 중인 브라우저에 저장돼요.</p>
     </section>
     <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>게임 초대</h2></div><p className="settings-help">친구가 아닌 회원도 전체방 게임에 초대할 수 있도록 허용할지 정해요.</p><InvitePreference /></section>
+    <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>안전과 차단</h2></div><p className="settings-help">차단한 회원은 친구 목록과 게임 초대에서 제외돼요. 언제든 차단을 해제할 수 있어요.</p><Link className="settings-link" href="/settings/blocked"><UserRoundX size={18} /> 차단한 친구 관리 <span className="settings-link-arrow">→</span></Link></section>
     <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>도움과 계정</h2></div>
       <Link className="settings-link" href="/privacy"><ShieldCheck size={18} /> 개인정보처리방침</Link>
       <Link className="settings-link" href="/terms"><FileText size={18} /> 이용약관</Link>

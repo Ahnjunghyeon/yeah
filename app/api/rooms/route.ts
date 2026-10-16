@@ -6,7 +6,6 @@ import { socialApiError } from "@/lib/social-api-error";
 import { ROOM_LIFETIME, roomDb, roomError, roomId, roomTitle } from "@/lib/rooms";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
 const noStore = { "Cache-Control": "no-store" };
 
 export async function GET(request: Request) {

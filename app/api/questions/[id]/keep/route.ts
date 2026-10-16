@@ -2,8 +2,6 @@ import { currentUser } from "@/lib/current-user";
 import { db, jsonError } from "@/lib/game";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
-
 async function contextUser(context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   return { id, user: await currentUser() };

@@ -6,7 +6,6 @@ import { roomDb, roomError, validRoomId } from "@/lib/rooms";
 import { socialApiError } from "@/lib/social-api-error";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
 type Ctx = { params: Promise<{ id: string }> };
 const headers = { "Cache-Control": "no-store" };
 
@@ -27,7 +26,7 @@ export async function POST(request: Request, { params }: Ctx) {
 
     const kind = body.kind as RoomChatKind;
     const allowed = kind === "lobby" && room.status === "waiting"
-      || kind === "mafia" && room.game_type === "mafia" && room.status === "drawing" && room.own_drawing !== null
+      || kind === "mafia" && room.game_type === "mafia" && (room.status === "voting" || room.status === "drawing" && room.own_drawing !== null)
       || kind === "result" && room.status === "finished"
       || kind === "relay" && room.game_type === "relay" && room.status === "relay"
         && room.guesser_user_id !== userId && await (async () => {

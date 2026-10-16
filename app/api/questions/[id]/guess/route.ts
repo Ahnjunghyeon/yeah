@@ -3,8 +3,6 @@ import { earnedHints, safeLeaderboard } from "@/lib/hints";
 import { currentUser, profileImage, solverDisplayName } from "@/lib/current-user";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
-
 const MAX_ATTEMPTS = 5;
 
 type AttemptOutcome = {

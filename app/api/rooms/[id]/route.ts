@@ -9,7 +9,6 @@ import { guessText } from "@/lib/rooms";
 import { roomResponse } from "@/lib/room-state";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
 const headers = { "Cache-Control": "no-store" };
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -85,6 +84,7 @@ export async function POST(request: Request, { params }: Ctx) {
         // Keep the last guesser for round-robin assignment; clear only this round's data.
         await tx`DELETE FROM room_live_drawings WHERE room_id=${id}`;
         await tx`DELETE FROM relay_entries WHERE room_id=${id}`;
+        await tx`DELETE FROM room_round_scores WHERE room_id=${id}`;
         await tx`UPDATE game_members SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
         if (room.test_mode) await tx`UPDATE room_test_bots SET ready=false,drawing=NULL,drawing_aspect=${500 / 340},vote_for=NULL WHERE room_id=${id}`;
         await tx`UPDATE game_rooms SET round_id=gen_random_uuid(),status='waiting',seed_word='',odd_word=NULL,
@@ -93,7 +93,11 @@ export async function POST(request: Request, { params }: Ctx) {
       }
       if (action === "start") {
         if ((room.status !== "waiting" && room.status !== "finished") || room.host_user_id !== userId) return { error: "방장만 게임을 시작할 수 있어요.", status: 403 };
-        if (members.length < 3 || !members.every(m => m.ready)) return { error: "세 명 이상 모여 모두 준비하면 시작할 수 있어요.", status: 409 };
+        if (members.length < 3 || !members.filter(m => m.user_id !== room.host_user_id).every(m => m.ready)) return { error: "세 명 이상 모여 참가자가 모두 준비하면 시작할 수 있어요.", status: 409 };
+        if (room.status === "finished") {
+          const [rounds] = await tx<{ completed: number }[]>`SELECT COUNT(DISTINCT round_id)::int AS completed FROM room_round_scores WHERE room_id=${id}`;
+          if (Number(rounds?.completed ?? 0) >= 5) return { error: "다섯 판이 모두 끝났어요. 새 게임을 시작해 주세요.", status: 409 };
+        }
         const nextStatus = room.game_type === "mafia" ? "drawing" : "relay";
         const odd = room.game_type === "mafia" ? members[randomInt(members.length)].user_id : null;
         // First game is random; later games cycle through the same seats so everyone guesses once.

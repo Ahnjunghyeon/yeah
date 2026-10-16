@@ -8,7 +8,6 @@ import { artTopic } from "@/lib/room-protocol";
 import { roomResponse } from "@/lib/room-state";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
 type Ctx = { params: Promise<{ id: string }> };
 const noStore = { "Cache-Control": "no-store" };
 

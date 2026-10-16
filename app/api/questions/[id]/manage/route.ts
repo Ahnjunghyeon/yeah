@@ -3,8 +3,6 @@ import { solverPage } from "@/lib/hints";
 import { currentUser } from "@/lib/current-user";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
-
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const token = request.headers.get("x-manage-token") ?? "";

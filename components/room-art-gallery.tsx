@@ -21,11 +21,13 @@ export const RoomArtGallery = memo(function RoomArtGallery({
   onItemSelect,
   actionSelectedId,
   actionDisabledIds = [],
+  chatBubbles,
 }: {
   items: RoomArt[];
   onItemSelect?: (id: string) => void;
   actionSelectedId?: string;
   actionDisabledIds?: string[];
+  chatBubbles?: Record<string, string>;
 }) {
   const [selected, setSelected] = useState("");
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -49,7 +51,8 @@ export const RoomArtGallery = memo(function RoomArtGallery({
         const isActionDisabled = actionDisabledIds.includes(item.id);
         return <button key={item.id} type="button" aria-pressed={onItemSelect ? isActionSelected : item.id === art.id}
           aria-label={`${item.name}${isActionDisabled ? " · 투표할 수 없음" : isActionSelected ? " · 투표 대상으로 선택됨" : onItemSelect ? " · 그림 확인 및 투표 선택" : ""}`}
-          className={isActionSelected ? "is-vote-target" : undefined} onClick={() => selectItem(item.id)}>
+          className={`${isActionSelected ? "is-vote-target" : ""}${chatBubbles?.[item.id] ? " has-chat-bubble" : ""}`} onClick={() => selectItem(item.id)}>
+          {chatBubbles?.[item.id] && <span className={`room-art-chat-bubble${chatBubbles[item.id] === "···" ? " is-typing" : ""}`} aria-live="polite">{chatBubbles[item.id]}</span>}
           {item.image?.startsWith("https://")
             ? <Image src={item.image} width={30} height={30} alt="" unoptimized referrerPolicy="no-referrer" />
             : <span className="room-art-initial">{item.name.slice(0, 1)}</span>}

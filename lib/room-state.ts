@@ -1,7 +1,7 @@
 import type { TransactionSql } from "postgres";
 import { safeStrokes } from "@/lib/game";
 import { friendPair } from "@/lib/social";
-import { advance, relayDrawers, relayResult, relayTurn, roomDb, roomError, roomMembers, type Member, type RelayEntry, type Room } from "@/lib/rooms";
+import { advance, relayDrawers, relayResult, relayTurn, ROOM_SERIES_ROUNDS, roomDb, roomError, roomMembers, type Member, type RelayEntry, type Room } from "@/lib/rooms";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -11,18 +11,23 @@ async function membersFor(tx: TransactionSql, id: string) {
 
 export async function roomResponse(id: string, userId: string) {
     const sql = roomDb();
+    type StoredScore = { round_id: string; user_id: string; points: number; game_type: "mafia" | "relay"; role: string };
     // One SQL snapshot: roster and version must correspond to the same database read.
-    const load = async (): Promise<[Room[], Member[]]> => {
-      const rows = await sql<(Room & { roster: Member[] })[]>`SELECT r.*, r.state_version::text AS state_version,
+    const load = async (): Promise<[Array<Room & { score_rows: StoredScore[]; completed_rounds: number }>, Member[], StoredScore[], number]> => {
+      const rows = await sql<Array<Room & { roster: Member[]; score_rows: StoredScore[]; completed_rounds: number }>>`SELECT r.*, r.state_version::text AS state_version,
         COALESCE((SELECT jsonb_agg(seat ORDER BY seat.joined_at,seat.user_id) FROM (
           SELECT m.user_id,m.nickname,m.ready,m.drawing,m.drawing_aspect,m.vote_for,m.joined_at::text,
             false AS is_bot,p.profile_image FROM game_members m LEFT JOIN user_profiles p ON p.user_id=m.user_id WHERE m.room_id=r.id
           UNION ALL SELECT b.bot_id,b.nickname,b.ready,b.drawing,b.drawing_aspect,b.vote_for,b.joined_at::text,
-            true,NULL::text FROM room_test_bots b WHERE b.room_id=r.id
-        ) seat),'[]'::jsonb) AS roster FROM game_rooms r WHERE r.id=${id}`;
-      return [rows, rows[0]?.roster ?? []];
+          true,NULL::text FROM room_test_bots b WHERE b.room_id=r.id
+        ) seat),'[]'::jsonb) AS roster,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('round_id',s.round_id::text,'user_id',s.user_id::text,'points',s.points,'game_type',s.game_type,'role',s.role))
+          FROM room_round_scores s WHERE s.room_id=r.id),'[]'::jsonb) AS score_rows,
+        (SELECT COUNT(DISTINCT s.round_id)::int FROM room_round_scores s WHERE s.room_id=r.id) AS completed_rounds
+        FROM game_rooms r WHERE r.id=${id}`;
+      return [rows, rows[0]?.roster ?? [], rows[0]?.score_rows ?? [], Number(rows[0]?.completed_rounds ?? 0)];
     };
-    let [rooms, members] = await load();
+    let [rooms, members, storedScores, completedRounds] = await load();
     let room = rooms[0];
     if (!room || Number(room.expires_at) <= Date.now()) return roomError("방이 없거나 이용 시간이 지났어요.", 404);
     if (room.test_mode && room.host_user_id !== userId) return roomError("테스트방은 만든 사람만 이용할 수 있어요.", 403);
@@ -37,7 +42,7 @@ export async function roomResponse(id: string, userId: string) {
           phase_ends_at::text,turn_index,expires_at::text,created_at::text FROM game_rooms WHERE id=${id} FOR UPDATE`;
         if (locked && locked.status !== "finished") await advance(tx, locked, await membersFor(tx, id));
       });
-      [rooms, members] = await load();
+      [rooms, members, storedScores, completedRounds] = await load();
       room = rooms[0];
       if (!room) return roomError("방을 찾을 수 없어요.", 404);
     }
@@ -57,10 +62,21 @@ export async function roomResponse(id: string, userId: string) {
     const canSeeRelayDrawing = !!me && (room.status === "relay" || room.status === "finished");
     const sharedDrawing = canSeeRelayDrawing && previousDrawing?.drawing ? safeStrokes(JSON.parse(previousDrawing.drawing)) : null;
     const final = room.status === "finished" && room.game_type === "relay" && room.guesser_user_id ? relayResult(room, members, entries) : null;
+    const seriesRound = room.status === "finished" ? completedRounds : Math.min(completedRounds + 1, ROOM_SERIES_ROUNDS);
+    const scores = members.map(member => ({
+      userId: member.user_id,
+      nickname: member.nickname,
+      points: storedScores.filter(score => score.user_id === member.user_id).reduce((total, score) => total + Number(score.points), 0),
+    })).sort((a, b) => b.points - a.points || a.nickname.localeCompare(b.nickname));
+    const roundScores = room.status === "finished"
+      ? storedScores.filter(score => score.round_id === room.round_id).map(score => ({ userId: score.user_id, role: score.role, points: Number(score.points) }))
+      : [];
     return Response.json({
       id, roundId: room.round_id, stateVersion: Number(room.state_version), title: room.title, gameType: room.game_type, visibility: room.visibility, testMode: room.test_mode, status: room.status,
       phaseEndsAt: room.phase_ends_at ? Number(room.phase_ends_at) : null, turnIndex: room.turn_index,
       memberCount: members.length, turnName: turnMember?.nickname ?? null,
+      seriesRound, seriesLength: ROOM_SERIES_ROUNDS, seriesComplete: room.status === "finished" && completedRounds >= ROOM_SERIES_ROUNDS,
+      scores, roundScores,
       winner: room.status === "finished" ? room.winner : null,
       oddUserId: room.status === "finished" ? room.odd_user_id : null,
       commonWord: room.status === "finished" ? room.seed_word : null,

@@ -23,8 +23,6 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
-export const preferredRegion = "icn1";
-
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
   return <html lang="ko" data-ui-style="glass"><body><RoomPresence key={user?.id??"anonymous"} userId={user?.id??null}>{children}<ProfileMenu name={user ? displayName(user) : undefined} image={user ? profileImage(user) ?? undefined : undefined} /><AppNavigation signedIn={Boolean(user)} /><PreferencesBoot /><ScrollAwareHeader /><SiteFooter /></RoomPresence></body></html>;

@@ -2,8 +2,6 @@ import { db, jsonError } from "@/lib/game";
 import { earnedHints, safeLeaderboard } from "@/lib/hints";
 
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
-
 type ResultRow = { solved_at: string | null; nickname: string; answer: string; message: string; creator: string; anonymous: boolean; attempts: number };
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {

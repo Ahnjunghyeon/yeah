@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Search, UserPlus, UserX } from "lucide-react";
+import { Ban, Check, Copy, Search, UserPlus, UserX } from "lucide-react";
 import { readApiResponse } from "@/lib/read-api-response";
 import { parseFriendSearch } from "@/lib/friend-identity";
 
@@ -53,19 +53,20 @@ export function FriendsPanel() {
     catch { setMessage("복사하지 못했어요. 친구 ID를 길게 눌러 복사해 주세요."); }
   }
 
-  async function act(action: "request" | "accept" | "remove", userId: string) {
+  async function act(action: "request" | "accept" | "remove" | "block", userId: string) {
+    if (action === "block" && !window.confirm("이 회원을 차단할까요? 친구 관계와 대기 중인 요청이 정리되고, 설정에서 다시 해제할 수 있어요.")) return;
     setBusy(true); setMessage("");
     try {
       const selected = results.find(friend => friend.id === userId);
-      const response = await fetch(action === "remove" ? `/api/friends?userId=${encodeURIComponent(userId)}` : "/api/friends", {
+      const response = await fetch(action === "remove" ? `/api/friends?userId=${encodeURIComponent(userId)}` : action === "block" ? "/api/blocks" : "/api/friends", {
         method: action === "remove" ? "DELETE" : "POST", headers: { "content-type": "application/json" },
         ...(action !== "remove" ? { body: JSON.stringify(action === "request"
           ? { action, userId, name: selected?.name, tag: selected?.tag }
-          : { action, userId }) } : {}),
+          : action === "block" ? { userId } : { action, userId }) } : {}),
       });
       await readApiResponse<{ sent?: boolean; accepted?: boolean; removed?: boolean }>(response);
       await load();
-      setMessage(action === "request" ? "친구 요청을 보냈어요." : action === "accept" ? "친구가 되었어요!" : "목록에서 제거했어요.");
+      setMessage(action === "request" ? "친구 요청을 보냈어요." : action === "accept" ? "친구가 되었어요!" : action === "block" ? "회원을 차단했어요. 설정에서 관리할 수 있어요." : "목록에서 제거했어요.");
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : "다시 시도해 주세요."); }
     finally { setBusy(false); }
   }
@@ -95,7 +96,7 @@ export function FriendsPanel() {
       {message && <p className="social-message" role="status">{message}</p>}
     </section>
     {!!data?.incoming.length && <section className="clay-surface collection-panel"><div className="collection-title"><UserPlus size={20} /><h2>받은 친구 요청</h2><span>{data.incoming.length}개</span></div><ul className="friend-list">{data.incoming.map(friend => <li key={friend.id}><FriendFace friend={friend} /><strong>{friend.name}</strong><button type="button" disabled={busy} onClick={() => void act("accept", friend.id)}><Check size={16} /> 수락</button><button type="button" disabled={busy} onClick={() => void act("remove", friend.id)} aria-label={`${friend.name}님 요청 거절`}><UserX size={16} /></button></li>)}</ul></section>}
-    <section className="clay-surface collection-panel"><div className="collection-title"><UserPlus size={20} /><h2>내 친구</h2><span>{data?.friends.length ?? 0}명</span></div>{data?.friends.length ? <ul className="friend-list">{data.friends.map(friend => <li key={friend.id}><FriendFace friend={friend} /><strong>{friend.name}</strong><button type="button" disabled={busy} onClick={() => void act("remove", friend.id)}>삭제</button></li>)}</ul> : <p className="collection-empty">아직 등록된 친구가 없어요. 위에서 이름으로 검색해 보세요.</p>}</section>
+    <section className="clay-surface collection-panel"><div className="collection-title"><UserPlus size={20} /><h2>내 친구</h2><span>{data?.friends.length ?? 0}명</span></div>{data?.friends.length ? <ul className="friend-list">{data.friends.map(friend => <li key={friend.id}><FriendFace friend={friend} /><strong>{friend.name}</strong><button type="button" disabled={busy} onClick={() => void act("remove", friend.id)}>삭제</button><button type="button" className="friend-block-button" disabled={busy} onClick={() => void act("block", friend.id)}><Ban size={15} /> 차단</button></li>)}</ul> : <p className="collection-empty">아직 등록된 친구가 없어요. 위에서 이름으로 검색해 보세요.</p>}</section>
     {!!data?.outgoing.length && <section className="clay-surface collection-panel"><div className="collection-title"><h2>보낸 요청</h2></div><ul className="friend-list">{data.outgoing.map(friend => <li key={friend.id}><FriendFace friend={friend} /><strong>{friend.name}</strong><span>수락 기다리는 중</span><button type="button" disabled={busy} onClick={() => void act("remove", friend.id)}>취소</button></li>)}</ul></section>}
   </div>;
 }

@@ -4,7 +4,6 @@ import { liveContext, persistLiveFrame } from "@/lib/room-live";
 import { roomDb, roomError, validRoomId } from "@/lib/rooms";
 import { socialApiError } from "@/lib/social-api-error";
 export const runtime = "nodejs";
-export const preferredRegion = "icn1";
 type Ctx = { params: Promise<{ id: string }> };
 const headers = { "Cache-Control": "no-store" };
 export async function GET(_request: Request, { params }: Ctx) {
