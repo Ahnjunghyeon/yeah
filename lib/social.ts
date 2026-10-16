@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { User } from "@supabase/supabase-js";
 import { db } from "@/lib/game";
-import { accountNickname, profileImage } from "@/lib/current-user";
+import { displayName, profileImage } from "@/lib/current-user";
 import type { SocialProviderProfile } from "@/lib/social-provider-profile";
 
 export function friendPair(a: string, b: string): [string, string] {
@@ -10,7 +10,7 @@ export function friendPair(a: string, b: string): [string, string] {
 
 export async function ensureProfile(user: User, providerProfile?: SocialProviderProfile | null) {
   const now = Date.now();
-  const name = (providerProfile?.nickname || providerProfile?.name || accountNickname(user)).slice(0, 16);
+  const name = (providerProfile?.nickname || providerProfile?.name || displayName(user)).slice(0, 16);
   const image = providerProfile?.image || profileImage(user);
   const code = randomBytes(8).toString("hex");
   const [profile] = await db()`INSERT INTO user_profiles

@@ -126,7 +126,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const chatLifecycle = useRef<Promise<unknown>>(Promise.resolve());
   const chatErrorTimer = useRef<number | null>(null);
   const [chatExpandedPhase, setChatExpandedPhase] = useState<string | null>(null);
-  const [chatOpacity, setChatOpacity] = useState(5);
+  const [chatOpacity, setChatOpacity] = useState(40);
   const [chatPortalReady, setChatPortalReady] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setChatPortalReady(true), 0); return () => window.clearTimeout(timer); }, []);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -907,7 +907,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     {chatExpanded && <div className="room-chat-dock-content" id="room-chat-dock-content">
       <div className="relay-chat-list" aria-live="polite">{chatMessages.length ? chatMessages.map(message => <p key={message.id} className={`${message.userId === me.id ? "mine" : ""} ${message.status ? `chat-${message.status}` : ""}`}><strong>{room.members.find(member => member.id === message.userId)?.nickname ?? "친구"}</strong><span>{message.text}</span>{message.status === "sending" && <small className="room-chat-pending" role="status">보내는 중…</small>}{message.status === "failed" && <button type="button" className="room-chat-retry" onClick={() => sendChatText(message.text, message.id)}>전송 실패 · 다시 보내기</button>}</p>) : <span>아직 대화가 없어요.</span>}{Object.keys(typingUsers).filter(userId=>userId!==me.id).map(userId=><p className="room-typing" key={`typing-${userId}`}><strong>{room.members.find(member=>member.id===userId)?.nickname??"친구"}</strong><span aria-label="입력 중"><i/><i/><i/></span></p>)}</div>
       <RoomChatComposer key={`${id}:${room.roundId}:${room.turnIndex}:${chatKind}`} disabled={chatSending} onSend={sendChatText} onTyping={notifyTyping} />
-      <div className="room-chat-quick-emojis" aria-label="빠른 이모티콘">{ROOM_REACTIONS.map(emoji=><button key={emoji} type="button" disabled={chatSending} aria-label={`${emoji} 채팅 보내기`} onClick={()=>sendChatText(emoji)}>{emoji}</button>)}<label className="room-chat-transparency"><span>불투명도</span><input type="range" min="5" max="100" step="1" value={chatOpacity} onChange={event => setChatOpacity(Number(event.target.value))} aria-label="채팅창 배경 불투명도"/><output>{chatOpacity}%</output></label></div>
+      <div className="room-chat-quick-emojis" aria-label="빠른 이모티콘">{ROOM_REACTIONS.map(emoji=><button key={emoji} type="button" disabled={chatSending} aria-label={`${emoji} 채팅 보내기`} onClick={()=>sendChatText(emoji)}>{emoji}</button>)}<label className="room-chat-transparency"><span>불투명도</span><input type="range" min="5" max="100" step="1" value={chatOpacity} style={{ "--opacity-progress": `${((chatOpacity - 5) / 95) * 100}%` } as CSSProperties} onChange={event => setChatOpacity(Number(event.currentTarget.value))} aria-label="채팅창 배경 불투명도"/><output>{chatOpacity}%</output></label></div>
       {chatError && <p className="room-chat-error" role="status">{chatError} {!chatConnected && <button type="button" onClick={() => { setChatError(""); setChatRetry(value => value + 1); }}>다시 연결</button>}</p>}
     </div>}
   </div> : null;
