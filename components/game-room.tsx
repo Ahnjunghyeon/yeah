@@ -126,7 +126,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const chatLifecycle = useRef<Promise<unknown>>(Promise.resolve());
   const chatErrorTimer = useRef<number | null>(null);
   const [chatExpandedPhase, setChatExpandedPhase] = useState<string | null>(null);
-  const [chatOpacity, setChatOpacity] = useState(100);
+  const [chatOpacity, setChatOpacity] = useState(5);
   const [chatPortalReady, setChatPortalReady] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setChatPortalReady(true), 0); return () => window.clearTimeout(timer); }, []);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
