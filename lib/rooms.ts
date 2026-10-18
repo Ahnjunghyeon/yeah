@@ -14,6 +14,8 @@ export const RELAY_TIME = 20_000;
 export const RELAY_GUESS_TIME = 60_000;
 export const RELAY_STROKES_PER_PERSON = 12;
 export const ROOM_SERIES_ROUNDS = 5;
+export const roomSeriesLength = (gameType: RoomType, memberCount: number) =>
+  gameType === "mafia" ? Math.min(8, Math.max(3, memberCount)) : ROOM_SERIES_ROUNDS;
 export const validRoomId = (id: string) => /^[0-9a-f]{18}$/.test(id);
 
 export type RoomType = "mafia" | "relay";
@@ -211,11 +213,13 @@ export async function advance(tx: TransactionSql, room: Room, members: Member[])
     }
     room.status = "finished";
     room.winner = mafiaWinner(members, room.odd_user_id!);
+    // Every round pays the same total: the Mafia takes it all or the citizens split it.
+    // Over a full series, each seat gets one Mafia turn and the same opportunity to score.
     const roundScores = members.map(member => ({
       userId: member.user_id,
       points: room.winner === "mafia"
-        ? member.user_id === room.odd_user_id ? 100 : 0
-        : member.user_id === room.odd_user_id ? 0 : 50,
+        ? member.user_id === room.odd_user_id ? 100 * (members.length - 1) : 0
+        : member.user_id === room.odd_user_id ? 0 : 100,
     }));
     await saveRoundScores(tx, room, members, roundScores, "mafia");
     room.phase_ends_at = null;

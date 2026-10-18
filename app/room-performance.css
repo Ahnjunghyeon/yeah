@@ -321,6 +321,7 @@ html[data-ui-style="glass"] .relay-role-banner.is-guesser span{color:#80515e}
 .relay-guess-notes p{margin:0;font-size:11px;line-height:1.5}
 .room-result-dialog .room-result-scores{display:block;margin:12px 0 16px}
 .room-result-dialog .room-result-scores h3{margin:0 0 8px;font-size:13px}
+.room-result-dialog .room-result-scores p{margin:0 0 10px;color:#756b7e;font-size:11px;line-height:1.5}
 .room-result-dialog .room-result-scores>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:7px}
 .room-result-dialog .room-result-scores span{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 7px;padding:9px 10px;border:1px solid #e7dded;border-radius:12px;background:#f7f3fc;color:#413647}
 .room-result-dialog .room-result-scores b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}

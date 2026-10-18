@@ -1,7 +1,7 @@
 import type { TransactionSql } from "postgres";
 import { safeStrokes, type Stroke } from "@/lib/game";
 import { friendPair } from "@/lib/social";
-import { advance, relayDrawers, relayResult, relayTurn, ROOM_SERIES_ROUNDS, roomDb, roomError, roomMembers, type Member, type RelayEntry, type Room } from "@/lib/rooms";
+import { advance, relayDrawers, relayResult, relayTurn, roomSeriesLength, roomDb, roomError, roomMembers, type Member, type RelayEntry, type Room } from "@/lib/rooms";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -82,7 +82,8 @@ export async function roomResponse(id: string, userId: string) {
     const canSeeRelayDrawing = !!me && (room.status === "relay" || room.status === "finished");
     const sharedDrawing = canSeeRelayDrawing ? storedDrawing(previousDrawing?.drawing ?? null) : null;
     const final = room.status === "finished" && room.game_type === "relay" && room.guesser_user_id ? relayResult(room, members, entries) : null;
-    const seriesRound = room.status === "finished" ? completedRounds : Math.min(completedRounds + 1, ROOM_SERIES_ROUNDS);
+    const seriesLength = roomSeriesLength(room.game_type, members.length);
+    const seriesRound = room.status === "finished" ? completedRounds : Math.min(completedRounds + 1, seriesLength);
     const pointsByUser = new Map<string, number>();
     for (const score of storedScores) pointsByUser.set(score.user_id, (pointsByUser.get(score.user_id) ?? 0) + Number(score.points));
     const scores = members.map(member => ({
@@ -96,7 +97,7 @@ export async function roomResponse(id: string, userId: string) {
       id, roundId: room.round_id, stateVersion: Number(room.state_version), title: room.title, gameType: room.game_type, visibility: room.visibility, testMode: room.test_mode, status: room.status,
       phaseEndsAt: room.phase_ends_at ? Number(room.phase_ends_at) : null, turnIndex: room.turn_index,
       memberCount: members.length, turnName: turnMember?.nickname ?? null,
-      seriesRound, seriesLength: ROOM_SERIES_ROUNDS, seriesComplete: room.status === "finished" && completedRounds >= ROOM_SERIES_ROUNDS,
+      seriesRound, seriesLength, seriesComplete: room.status === "finished" && completedRounds >= seriesLength,
       finishedAt: finishedScores.length ? Math.max(...finishedScores.map(score => Number(score.created_at))) : null,
       scores, roundScores,
       winner: room.status === "finished" ? room.winner : null,

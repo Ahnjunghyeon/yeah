@@ -4,7 +4,7 @@ import { currentRoomUserId } from "@/lib/current-room-user";
 import { safeStrokes } from "@/lib/game";
 import { ensureProfile } from "@/lib/social";
 import { socialApiError } from "@/lib/social-api-error";
-import { advance, chooseRoomWords, DRAW_TIME, isFriend, nextRelay, RELAY_TIME, relayDrawingAllowed, relayTurn, ROOM_LIFETIME, roomDb, roomError, roomMembers, validRoomId, type RelayEntry, type Room } from "@/lib/rooms";
+import { advance, chooseRoomWords, DRAW_TIME, isFriend, nextRelay, RELAY_TIME, relayDrawingAllowed, relayTurn, ROOM_LIFETIME, roomDb, roomError, roomMembers, roomSeriesLength, validRoomId, type RelayEntry, type Room } from "@/lib/rooms";
 import { guessText } from "@/lib/rooms";
 import { roomResponse } from "@/lib/room-state";
 
@@ -87,10 +87,20 @@ export async function POST(request: Request, { params }: Ctx) {
           const [rounds] = await tx<{ completed: number }[]>`SELECT COUNT(DISTINCT round_id)::int AS completed FROM room_round_scores WHERE room_id=${id}`;
           completed = Number(rounds?.completed ?? 0);
         }
-        if (action === "replay" && (room.status !== "finished" || completed < 5)) return { error: "다섯 판이 모두 끝나면 새 게임을 시작할 수 있어요.", status: 409 };
-        if (action === "start" && completed >= 5) return { error: "다섯 판이 모두 끝났어요. 새 게임을 시작해 주세요.", status: 409 };
+        const seriesLength = roomSeriesLength(room.game_type, members.length);
+        if (action === "replay" && (room.status !== "finished" || completed < seriesLength)) return { error: `${seriesLength}판이 모두 끝나면 새 게임을 시작할 수 있어요.`, status: 409 };
+        if (action === "start" && completed >= seriesLength) return { error: `${seriesLength}판이 모두 끝났어요. 새 게임을 시작해 주세요.`, status: 409 };
         const nextStatus = room.game_type === "mafia" ? "drawing" : "relay";
-        const odd = room.game_type === "mafia" ? members[randomInt(members.length)].user_id : null;
+        let odd: string | null = null;
+        if (room.game_type === "mafia") {
+          const used = action === "replay" || !completed ? new Set<string>() : new Set(
+            (await tx<{ user_id: string }[]>`SELECT user_id::text FROM room_round_scores
+              WHERE room_id=${id} AND game_type='mafia' AND role='mafia'`).map(score => score.user_id),
+          );
+          const available = members.filter(member => !used.has(member.user_id));
+          if (!available.length) return { error: "모든 참가자가 마피아를 맡았어요. 새 게임을 시작해 주세요.", status: 409 };
+          odd = available[randomInt(available.length)].user_id;
+        }
         // First game is random; later games cycle through the same seats so everyone guesses once.
         const lastGuesserIndex = members.findIndex(m => m.user_id === room.guesser_user_id);
         const guesser = room.game_type === "relay"
