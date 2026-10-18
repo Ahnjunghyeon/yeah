@@ -5,8 +5,9 @@ import Link from "next/link";
 import { Bell, FileText, Move, ShieldCheck, UserRoundX } from "lucide-react";
 import { defaults, readPreferences, savePreferences, type Preferences } from "@/lib/user-preferences";
 import { InvitePreference } from "@/components/room-presence";
+import { UserAvatar } from "@/components/user-avatar";
 
-export function SettingsPanel({ name, image, email }: { name: string; image: string | null; email: string | null }) {
+export function SettingsPanel({ name, image, email, provider }: { name: string; image: string | null; email: string | null; provider: string }) {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
   useEffect(() => { const timer = window.setTimeout(() => setPreferences(readPreferences()), 0); return () => window.clearTimeout(timer); }, []);
   function update(field: keyof Preferences, checked: boolean) {
@@ -16,7 +17,7 @@ export function SettingsPanel({ name, image, email }: { name: string; image: str
   }
   return <div className="settings-panels">
     <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>내 계정</h2></div>
-      <div className="settings-profile"><span className="friend-face">{image ? <img src={image} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1)}</span><div><strong>{name}</strong>{email && <small>{email}</small>}</div></div>
+      <div className="settings-profile"><div className="settings-profile-identity"><UserAvatar name={name} image={image} className="friend-face" size={46} /><div className="settings-profile-name"><strong>{name}</strong>{email && <small>{email}</small>}</div></div><span className="settings-provider">{provider}</span></div>
       <p className="settings-help">프로필 이름과 사진은 연결한 카카오·네이버 계정에서 가져와요.</p>
     </section>
     <section className="clay-surface collection-panel settings-panel"><div className="collection-title"><h2>화면과 알림</h2></div>

@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import type { TransactionSql } from "postgres";
-import { db, jsonError, normalizeAnswer, randomToken, safeStrokes, type Stroke } from "@/lib/game";
+import { db, jsonError, normalizeAnswer, randomToken, type Stroke } from "@/lib/game";
 import { friendPair } from "@/lib/social";
 
 export const roomDb = db;
@@ -64,19 +64,11 @@ export async function nextRelay(tx: TransactionSql, room: Room, members: Member[
 }
 
 export function relayResult(room: Room, members: Member[], entries: RelayEntry[]) {
-  const drawers = relayDrawers(room, members);
   const guess = entries.find(e => e.kind === "guess" && e.user_id === room.guesser_user_id)?.word ?? "";
   const correct = !!guess && normalizeAnswer(guess) === normalizeAnswer(room.seed_word);
-  const scores = members.map(member => {
-    if (!correct) return { userId: member.user_id, points: 0 };
-    if (member.user_id === room.guesser_user_id) return { userId: member.user_id, points: 70 };
-    const position = drawers.findIndex(m => m.user_id === member.user_id);
-    const entry = entries.find(e => e.kind === "drawing" && e.user_id === member.user_id);
-    const previous = entries.filter(e => e.kind === "drawing" && e.turn_index < (entry?.turn_index ?? 0)).at(-1);
-    const beforeCount = previous?.drawing ? (safeStrokes(JSON.parse(previous.drawing)) ?? []).length : 0;
-    const ownCount = entry?.drawing ? (safeStrokes(JSON.parse(entry.drawing)) ?? []).length : 0;
-    return { userId: member.user_id, points: ownCount > beforeCount ? Math.floor(100 / drawers.length) + (position < 100 % drawers.length ? 1 : 0) : 0 };
-  });
+  // One successful collaborative round pays every seat equally, regardless of role.
+  // All five correct answers therefore yield the same total for every participant.
+  const scores = members.map(member => ({ userId: member.user_id, points: correct ? 100 : 0 }));
   return { guess, correct, scores };
 }
 

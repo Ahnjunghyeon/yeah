@@ -1,5 +1,5 @@
 export function DrawingStreamPlaceholder({
-  title = "첫 선을 기다리는 중",
+  title = "아직 그림을 그리지 않았어요!",
   detail = "그림이 그려지면 여기에 바로 보여요.",
   animated = true,
 }: {

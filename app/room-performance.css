@@ -12,8 +12,21 @@
 .room-result-dialog.is-missed .room-result-check{background:#ffeced;color:#cb5364;animation:room-missed-in .45s ease-out both}
 .room-result-dialog.is-missed .room-result-lead{color:#934252}
 .room-result-dialog.is-victory .room-result-check{background:#e8f4e9;color:#348755;animation:room-win-in .48s cubic-bezier(.2,1.5,.35,1) both}
-.room-mafia-reveal{text-align:center;width:min(440px,calc(100vw - 28px));padding:32px 24px}
-.room-mafia-reveal .room-reveal-mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 18px;border-radius:19px;background:#eae1f7;color:#795aa7;font-size:30px;font-weight:800;animation:room-win-in .5s ease-out both}
+html[data-ui-style="glass"] .room-mafia-reveal{text-align:center;width:min(440px,calc(100vw - 28px));padding:24px 24px 30px;overflow:hidden;isolation:isolate;background:radial-gradient(circle at 50% 26%,#fff7d8 0%,#fffbf0 37%,#fff 75%)}
+.room-mafia-reveal::before{content:"";position:absolute;z-index:0;inset:-30% -20% 20%;pointer-events:none;background:radial-gradient(circle,#ffe28580 0%,#ffd84c22 35%,transparent 67%);animation:room-reveal-background 1.15s ease-out both}
+.room-mafia-reveal > :not(.room-reveal-stage){position:relative;z-index:1}
+.room-reveal-stage{position:relative;z-index:1;display:grid;place-items:center;width:210px;height:188px;margin:0 auto 4px;isolation:isolate}
+.room-reveal-halo{position:absolute;z-index:-1;width:174px;height:174px;border:2px solid #ffc9508c;border-radius:50%;background:radial-gradient(circle,#fff9de 20%,#ffe08d99 56%,#ffd4561a 72%,transparent 75%);box-shadow:0 0 34px #ffd25366,0 0 70px #ffdc7c44;animation:room-reveal-halo-in .85s cubic-bezier(.16,.92,.32,1.3) both,room-reveal-halo-breathe 3.4s ease-in-out .85s infinite}
+.room-mafia-reveal .room-reveal-mark{position:relative;z-index:2;display:grid;place-items:center;width:150px;height:150px;margin:0;background:transparent;filter:drop-shadow(0 13px 14px #5f44973b);animation:room-reveal-icon-in .78s cubic-bezier(.18,1.55,.35,1) both}
+.room-reveal-mark img{display:block;width:100%;height:100%;object-fit:contain}
+.room-reveal-sparks{position:absolute;inset:0;pointer-events:none}
+.room-reveal-sparks i{position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:2px;background:#ffcf4f;box-shadow:0 0 9px #ffcc4fa6;opacity:0;animation:room-reveal-spark .9s cubic-bezier(.2,.8,.2,1) both}
+.room-reveal-sparks i:nth-child(1){--sx:-90px;--sy:-58px;animation-delay:.15s}.room-reveal-sparks i:nth-child(2){--sx:83px;--sy:-57px;animation-delay:.25s}.room-reveal-sparks i:nth-child(3){--sx:-94px;--sy:4px;animation-delay:.34s}.room-reveal-sparks i:nth-child(4){--sx:96px;--sy:15px;animation-delay:.19s}.room-reveal-sparks i:nth-child(5){--sx:-66px;--sy:73px;animation-delay:.27s}.room-reveal-sparks i:nth-child(6){--sx:67px;--sy:72px;animation-delay:.38s}.room-reveal-sparks i:nth-child(7){--sx:3px;--sy:-83px;animation-delay:.43s}.room-reveal-sparks i:nth-child(8){--sx:6px;--sy:86px;animation-delay:.31s}
+@keyframes room-reveal-background{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes room-reveal-halo-in{from{opacity:0;transform:scale(.44)}to{opacity:1;transform:scale(1)}}
+@keyframes room-reveal-halo-breathe{50%{box-shadow:0 0 44px #ffd25385,0 0 76px #ffdc7c59;transform:scale(1.045)}}
+@keyframes room-reveal-icon-in{0%{opacity:0;transform:translateY(20px) scale(.5) rotate(-12deg)}70%{opacity:1;transform:translateY(-4px) scale(1.07) rotate(3deg)}100%{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
+@keyframes room-reveal-spark{0%{opacity:0;transform:translate(0,0) scale(.25) rotate(0)}30%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(var(--sx),var(--sy)) scale(.65) rotate(160deg)}}
 .room-mafia-reveal h2{margin:0 auto 8px;max-width:340px}
 .room-mafia-reveal p{color:#736780;font-size:13px}
 .room-reveal-confirm{width:100%;margin-top:16px;min-height:48px}
@@ -32,9 +45,12 @@
 @keyframes room-missed-in{from{transform:translateY(-9px);opacity:.2}to{transform:translateY(0);opacity:1}}
 @keyframes room-confetti-burst{10%{opacity:1}85%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(250deg);opacity:0}}
 @media(max-width:600px){.room-result-votes>div{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.room-chat-pending::before,.room-result-check,.room-reveal-mark,.room-confetti i{animation:none}.room-confetti{display:none}}
+@media(prefers-reduced-motion:reduce){.room-chat-pending::before,.room-result-check,.room-mafia-reveal .room-reveal-mark,.room-confetti i{animation:none}.room-confetti{display:none}}
 html[data-reduce-motion=true] .room-chat-pending::before,html[data-reduce-motion=true] .room-result-check,html[data-reduce-motion=true] .room-reveal-mark,html[data-reduce-motion=true] .room-confetti i{animation:none}
 html[data-reduce-motion=true] .room-confetti{display:none}
+@media(prefers-reduced-motion:reduce){.room-mafia-reveal::before,.room-reveal-halo,.room-reveal-sparks i{animation:none}.room-reveal-sparks{display:none}}
+html[data-reduce-motion=true] .room-mafia-reveal::before,html[data-reduce-motion=true] .room-reveal-halo,html[data-reduce-motion=true] .room-reveal-sparks i{animation:none}
+html[data-reduce-motion=true] .room-reveal-sparks{display:none}
 
 /* Compact lobby roster: all seats remain visible without a horizontal carousel. */
 html[data-ui-style="glass"] .room-lobby .room-seat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:17px 0 0;padding:2px 0 8px;overflow:visible}
@@ -280,3 +296,48 @@ html[data-ui-style="glass"] .mini-quiz-bicycle{height:96px}
 html[data-ui-style="glass"] .mini-quiz-create:disabled{font-family:inherit;opacity:.45;cursor:not-allowed}
 @media(max-width:700px){html[data-ui-style="glass"] .mini-quiz-game-doodle{height:76px}html[data-ui-style="glass"] .mini-quiz-bicycle{height:84px}}
 @media(max-width:380px){html[data-ui-style="glass"] .mini-quiz-types button svg{display:none}}
+
+/* Sending feedback is local to the composer, without animating the game view. */
+.chat-send-spinner { animation: room-send-spin .8s linear infinite; }
+.room-chat-dock .room-chat-transparency input[type="range"]:focus-visible { outline: 3px solid #9278cd; outline-offset: 2px; }
+.room-chat-dock .relay-chat-list > p.mine { box-shadow: 0 2px 7px #48335f08; }
+@media(prefers-reduced-motion:reduce) { .chat-send-spinner { animation: none; } }
+html[data-reduce-motion=true] .chat-send-spinner { animation: none; }
+
+/* Relay roles follow the citizen / mafia color cues. */
+.relay-role-banner.is-drawer,
+html[data-ui-style="glass"] .relay-role-banner.is-drawer{border-color:#bedfc9;background:linear-gradient(120deg,#e9f8ee,#f5fcf7);color:#256345}
+.relay-role-banner.is-drawer span,
+html[data-ui-style="glass"] .relay-role-banner.is-drawer span{color:#49745a}
+.relay-role-banner.is-guesser,
+html[data-ui-style="glass"] .relay-role-banner.is-guesser{border-color:#edc0c8;background:linear-gradient(120deg,#fff0f2,#fff7f7);color:#a23d54}
+.relay-role-banner.is-guesser span,
+html[data-ui-style="glass"] .relay-role-banner.is-guesser span{color:#80515e}
+.relay-guess-notes{display:grid;gap:8px;margin-top:13px;padding:13px;border:1px solid #dfd3ea;border-radius:14px;background:#ffffffb5}
+.relay-guess-notes label{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:13px;font-weight:800}
+.relay-guess-notes label small{font-size:11px;font-weight:500;color:#756d7b}
+.relay-guess-notes input{min-width:0;width:100%;min-height:44px;padding:9px 12px;border:1px solid #d8cce8;border-radius:11px;background:#fff;color:#30283b;font:inherit}
+.relay-guess-notes input:focus-visible{outline:3px solid #a392d4;outline-offset:2px}
+.relay-guess-notes p{margin:0;font-size:11px;line-height:1.5}
+.room-result-dialog .room-result-scores{display:block;margin:12px 0 16px}
+.room-result-dialog .room-result-scores h3{margin:0 0 8px;font-size:13px}
+.room-result-dialog .room-result-scores>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:7px}
+.room-result-dialog .room-result-scores span{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 7px;padding:9px 10px;border:1px solid #e7dded;border-radius:12px;background:#f7f3fc;color:#413647}
+.room-result-dialog .room-result-scores b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.room-result-dialog .room-result-scores strong{white-space:nowrap;color:#6844a0;font-size:14px;font-variant-numeric:tabular-nums}
+.room-result-dialog .room-result-scores small{grid-column:1/-1;color:#756b7e;font-size:10px}
+
+/* A five-round result foregrounds the standings and keeps the last round on demand. */
+.room-result-dialog.is-series-complete .room-result-check{background:#fff1cd;color:#9b6817}
+.room-final-hero{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:5px 0 18px;padding:14px 16px;border:1px solid #f2dfb3;border-radius:16px;background:linear-gradient(120deg,#fff7e7,#f9f3ff);color:#704b1d}
+.room-final-hero strong{font-size:15px}.room-final-hero span{width:100%;padding-left:28px;color:#745f55;font-size:12px}
+.room-result-dialog .room-result-scores>div{gap:12px 8px}
+.room-result-dialog .room-result-scores span.is-first{position:relative;z-index:0;border-color:#e5bf78;background:linear-gradient(115deg,#fff4d9,#fffaf0);box-shadow:0 4px 14px #b9842520}
+.room-result-dialog .room-result-scores span.is-first strong{color:#8e5b15}
+.room-result-dialog .room-result-scores .room-score-crown{position:absolute;top:-13px;left:-8px;z-index:1;font-size:20px;font-style:normal;line-height:1;transform:rotate(-14deg);filter:drop-shadow(0 2px 2px #744a2b26)}
+.room-final-round-details{margin:12px 0;padding:10px 12px;border:1px solid #e7dfed;border-radius:12px;background:#faf8fc}
+.room-final-round-details summary{cursor:pointer;font-size:12px;font-weight:750;color:#65536f}
+.room-final-round-details[open] summary{margin-bottom:11px}
+.room-final-round-details .mafia-reveal{margin-bottom:0}
+.room-result-dialog.is-series-complete .room-result-footer{border-top-color:#eddabc}
+.relay-guesser-wait .mafia-soft-button{margin-top:12px;padding:10px 14px;font-size:13px}

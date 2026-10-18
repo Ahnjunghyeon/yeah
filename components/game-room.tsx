@@ -3,15 +3,16 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Ban, Bot, Check, Clock3, FlaskConical, LockKeyhole, Power, Send, UserPlus, UsersRound, X } from "lucide-react";
+import { Ban, Bot, Check, Clock3, FlaskConical, LockKeyhole, Power, UserPlus, UsersRound, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { GameIcon } from "@/components/game-icon";
 import { DrawingBoard, StrokeArt } from "@/components/drawing-board";
 import { RoomArtGallery, type RoomArt } from "@/components/room-art-gallery";
 import { DrawingStreamPlaceholder } from "@/components/drawing-stream-placeholder";
 import { RoomResultDialog, type RoomReaction } from "@/components/room-result-dialog";
+import { RoomChatDock, type ChatMessage } from "@/components/room-chat-dock";
 import { RoomInvites } from "@/components/room-invites";
 import type { Stroke } from "@/lib/game";
 import { createClient } from "@/lib/supabase/browser";
@@ -22,35 +23,8 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 type Member = { id: string; nickname: string; profileImage: string | null; isHost: boolean; isBot: boolean; ready: boolean; submitted: boolean; voted: boolean; drawing: Stroke[] | null; drawingAspect: number | null; voteFor: string | null };
 type LiveDrawing = { version?: number; strokes: Stroke[]; active: Stroke | null; aspect: number };
 type ArtPayload = { roundId?: unknown; turnIndex?: unknown; version?: unknown; active?: unknown; userId?: unknown; strokes?: unknown; stroke?: unknown; index?: unknown; aspect?: unknown };
-type ChatMessage = { id: string; userId: string; text: string; roundId: string; turnIndex: number; kind: RoomChatKind; createdAt?: number; status?: "sending" | "failed" };
 const ROOM_REACTIONS = ["👏", "😂", "😪", "😮", "🔥"] as const;
 const MemoDrawingBoard = memo(DrawingBoard);
-const RoomChatComposer = memo(function RoomChatComposer({
-  disabled,
-  onSend,
-  onTyping,
-}: {
-  disabled: boolean;
-  onSend: (text: string) => void;
-  onTyping: () => void;
-}) {
-  const [text, setText] = useState("");
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = text.trim();
-    if (!value || disabled) return;
-    setText("");
-    onSend(value);
-  }
-  return <form onSubmit={submit}>
-    <label className="sr-only" htmlFor="room-chat-input">채팅 입력</label>
-    <input id="room-chat-input" value={text} maxLength={140} onChange={event => {
-      setText(event.target.value);
-      if (event.target.value.trim()) onTyping();
-    }} placeholder="친구에게 한마디" />
-    <button type="submit" disabled={disabled || !text.trim()} aria-label="채팅 보내기"><Send size={17} /></button>
-  </form>;
-});
 function validStroke(value: unknown): value is Stroke {
   if (!value || typeof value !== "object") return false;
   const s = value as Stroke;
@@ -86,7 +60,7 @@ export type RoomState = {
   status: "waiting" | "drawing" | "voting" | "relay" | "finished";
   phaseEndsAt: number | null; turnIndex: number; turnName: string | null; memberCount: number;
   winner: "players" | "mafia" | null; oddUserId: string | null; commonWord: string | null; oddWord: string | null;
-  seriesRound: number; seriesLength: number; seriesComplete: boolean;
+  seriesRound: number; seriesLength: number; seriesComplete: boolean; finishedAt: number | null;
   scores: { userId: string; nickname: string; points: number }[];
   roundScores: { userId: string; role: string; points: number }[];
   me: { id: string; nickname: string; ready: boolean; isHost: boolean; isMafia: boolean; submitted: boolean; voted: boolean; word: string | null; myDrawing: Stroke[] | null; myDrawingAspect: number | null } | null;
@@ -126,7 +100,6 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   const chatLifecycle = useRef<Promise<unknown>>(Promise.resolve());
   const chatErrorTimer = useRef<number | null>(null);
   const [chatExpandedPhase, setChatExpandedPhase] = useState<string | null>(null);
-  const [chatOpacity, setChatOpacity] = useState(40);
   const [chatPortalReady, setChatPortalReady] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setChatPortalReady(true), 0); return () => window.clearTimeout(timer); }, []);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -242,7 +215,9 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
         strokesRef.current = base; setStrokes(base); setLockedStrokes(base.length);
         if (payload.relay?.promptAspect) { aspectRef.current = payload.relay.promptAspect; setAspect(payload.relay.promptAspect); }
         setLiveDrawings(previous => keepSubmittedMafiaFrames ? previous : payload.relay?.currentDrawerId && base.length ? { [payload.relay.currentDrawerId]: { strokes: base, active: null, aspect: payload.relay.promptAspect ?? 500 / 340 } } : {});
-        setGuess(""); setTarget("");
+        // A guesser's private notes survive each drawing handoff, but never a new round.
+        if (previousRoom?.roundId !== payload.roundId || payload.status !== "relay" || !payload.relay?.isGuesser) setGuess("");
+        setTarget("");
         // Drawing and voting share a chat topic. Keep this round's messages.
         if (previousRoom?.roundId !== payload.roundId || previousRoom?.gameType !== "mafia"
           || previousRoom.status !== "drawing" || payload.status !== "voting") setChatMessages([]);
@@ -315,6 +290,8 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
           : null;
   const chatPhase = `${room?.roundId ?? ""}:${room?.status ?? ""}:${room?.turnIndex ?? ""}:${chatKind ?? ""}`;
   const chatExpanded = chatExpandedPhase === chatPhase;
+  const toggleChat = useCallback(() => setChatExpandedPhase(value => value === chatPhase ? null : chatPhase), [chatPhase]);
+  const reconnectChat = useCallback(() => { setChatError(""); setChatRetry(value => value + 1); }, []);
   const chatTopic = chatKind && room ? roomChatTopic(id, room.roundId, chatKind) : null;
   const loadChatHistory = useCallback(async (roundId: string, kind: RoomChatKind) => {
     try {
@@ -899,21 +876,17 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     : room.relay?.sharedDrawing?.length ? <StrokeArt strokes={room.relay.sharedDrawing} aspect={room.relay.promptAspect ?? 500 / 340} />
       : <DrawingStreamPlaceholder title={artConnected ? "그림을 불러오는 중" : "그림 연결을 확인하고 있어요"} detail={artConnected ? "첫 선이 그려지면 여기에 바로 보여요." : "잠시 뒤 DB 복구 경로도 확인합니다."} />;
   const chatTitle = chatKind === "lobby" ? "대기실 채팅" : chatKind === "mafia" ? room.status === "voting" ? "투표 중 채팅" : "그림 제출 후 채팅" : "그림 팀 채팅";
-  const chatPanel = chatKind && me ? <div className={`relay-chat room-phase-chat room-chat-dock ${chatExpanded ? "is-expanded" : ""}`} style={{ "--chat-surface-alpha": chatOpacity / 100 } as CSSProperties}>
-    <button type="button" className="room-chat-dock-trigger" onClick={() => setChatExpandedPhase(value => value === chatPhase ? null : chatPhase)} aria-expanded={chatExpanded} aria-controls="room-chat-dock-content">
-      <span className="room-chat-dock-grip" aria-hidden="true"/><span className="room-chat-dock-trigger-copy"><strong>{chatTitle}</strong><small>{chatConnected ? "눌러서 대화 보기 · 실시간 연결됨" : chatError ? "눌러서 대화 보기 · 연결 확인 중" : "눌러서 대화 보기 · 연결 중"}</small></span>
-      {chatMessages.length > 0 && <span className="room-chat-message-count" aria-label={`${chatMessages.length}개 메시지`}>{chatMessages.length}</span>}<span className="room-chat-dock-chevron" aria-hidden="true">⌃</span>
-    </button>
-    {chatExpanded && <div className="room-chat-dock-content" id="room-chat-dock-content">
-      <div className="relay-chat-list" aria-live="polite">{chatMessages.length ? chatMessages.map(message => <p key={message.id} className={`${message.userId === me.id ? "mine" : ""} ${message.status ? `chat-${message.status}` : ""}`}><strong>{room.members.find(member => member.id === message.userId)?.nickname ?? "친구"}</strong><span>{message.text}</span>{message.status === "sending" && <small className="room-chat-pending" role="status">보내는 중…</small>}{message.status === "failed" && <button type="button" className="room-chat-retry" onClick={() => sendChatText(message.text, message.id)}>전송 실패 · 다시 보내기</button>}</p>) : <span>아직 대화가 없어요.</span>}{Object.keys(typingUsers).filter(userId=>userId!==me.id).map(userId=><p className="room-typing" key={`typing-${userId}`}><strong>{room.members.find(member=>member.id===userId)?.nickname??"친구"}</strong><span aria-label="입력 중"><i/><i/><i/></span></p>)}</div>
-      <RoomChatComposer key={`${id}:${room.roundId}:${room.turnIndex}:${chatKind}`} disabled={chatSending} onSend={sendChatText} onTyping={notifyTyping} />
-      <div className="room-chat-quick-emojis" aria-label="빠른 이모티콘">{ROOM_REACTIONS.map(emoji=><button key={emoji} type="button" disabled={chatSending} aria-label={`${emoji} 채팅 보내기`} onClick={()=>sendChatText(emoji)}>{emoji}</button>)}<label className="room-chat-transparency"><span>불투명도</span><input type="range" min="5" max="100" step="1" value={chatOpacity} style={{ "--opacity-progress": `${((chatOpacity - 5) / 95) * 100}%` } as CSSProperties} onChange={event => setChatOpacity(Number(event.currentTarget.value))} aria-label="채팅창 배경 불투명도"/><output>{chatOpacity}%</output></label></div>
-      {chatError && <p className="room-chat-error" role="status">{chatError} {!chatConnected && <button type="button" onClick={() => { setChatError(""); setChatRetry(value => value + 1); }}>다시 연결</button>}</p>}
-    </div>}
-  </div> : null;
+  const chatPanel = chatKind && me ? <RoomChatDock
+    title={chatTitle} expanded={chatExpanded} connected={chatConnected} sending={chatSending}
+    error={chatError} meId={me.id} phaseKey={`${id}:${room.roundId}:${room.turnIndex}:${chatKind}`}
+    members={room.members} messages={chatMessages} typingUsers={typingUsers}
+    onToggle={toggleChat}
+    onReconnect={reconnectChat}
+    onSend={sendChatText} onTyping={notifyTyping}
+  /> : null;
 
   return <div className="mafia-room">
-    <section className="clay-surface mafia-panel mafia-room-head"><div className="mafia-title-line"><span className="mafia-mark game-mark"><GameIcon name={room.gameType} size={60} /></span><div><h1>{room.title}</h1><p>{room.gameType === "relay" ? "그림 이어맞추기" : "그림 마피아"} · {room.testMode ? "혼자 실전 TEST" : room.visibility === "friends" ? <><LockKeyhole size={13} /> 친구방</> : "전체방"}</p></div></div><div className="mafia-room-head-actions">{room.phaseEndsAt && <span className="mafia-timer" role="timer" aria-label={`남은 시간 ${seconds}초`}><Clock3 size={15} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}{me && (me.isHost || room.status === "waiting") && <button type="button" className="room-leave room-head-leave" disabled={busy} onClick={() => { if (window.confirm(me.isHost ? "방과 결과를 삭제하고 모든 참가자가 나갑니다. 닫을까요?" : "방에서 나갈까요?")) void act(me.isHost ? "close" : "leave"); }}><Power size={15}/><span>{me.isHost ? "방 닫기" : "나가기"}</span></button>}</div></section>
+    <section className="clay-surface mafia-panel mafia-room-head"><div className="mafia-title-line"><span className="mafia-mark game-mark"><GameIcon name={room.gameType} size={60} /></span><div><h1>{room.title}</h1><p>{room.gameType === "relay" ? "그림 이어맞추기" : "그림 마피아"} · {room.testMode ? "혼자 실전 TEST" : room.visibility === "friends" ? <><LockKeyhole size={13} /> 친구방</> : "전체방"}</p></div></div><div className="mafia-room-head-actions">{room.phaseEndsAt && <span className="mafia-timer" role="timer" aria-label={`남은 시간 ${seconds}초`}><Clock3 size={15} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}{me && (room.status === "waiting" || (me.isHost && room.status === "finished")) && <button type="button" className="room-leave room-head-leave" disabled={busy} onClick={() => { if (window.confirm(me.isHost ? "방과 결과를 삭제하고 모든 참가자가 나갑니다. 닫을까요?" : "방에서 나갈까요?")) void act(me.isHost ? "close" : "leave"); }}><Power size={15}/><span>{me.isHost ? "방 닫기" : "나가기"}</span></button>}</div></section>
 
     {room.testMode && <aside className="room-test-banner" role="status"><FlaskConical size={18} /><span>실제 테스트방 · 그림 {room.gameType === "mafia" && isDrawing && !me?.submitted ? "비공개 전송" : artConnected ? "실시간 수신 연결됨" : isDrawing ? "연결 중" : "게임 중 연결"} · 받은 실시간 봇 이벤트 {botFrames}개{isDrawing && !artConnected && !(room.gameType === "mafia" && !me?.submitted) ? " · 최신 그림 복구 연결 사용" : ""}</span></aside>}
     {isDrawing && artError && <div className="mafia-connection-status" role="status"><span>{artError}</span><button type="button" onClick={() => { clearArtError(); artAutoRetryCount.current = 0; setArtRetry(value => value + 1); }}>다시 연결</button></div>}
@@ -937,8 +910,8 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
     {room.gameType === "mafia" && room.status === "voting" && <section className="clay-surface mafia-panel mafia-voting-panel"><h2>마피아 한 명에게 투표</h2><p>{me?.voted ? `투표했어요. 친구들의 선택을 기다려요. (${room.members.filter(m => m.voted).length}/${room.memberCount})` : "그림 탭을 눌러 친구의 그림을 확인하고 투표 대상을 고르세요."}</p><RoomArtGallery items={votingGalleryItems} onItemSelect={me?.voted ? undefined : selectVoteTarget} actionSelectedId={target} actionDisabledIds={votingDisabledIds} chatBubbles={voteChatBubbles}/>{!me?.voted && <button className="clay-primary mafia-wide" disabled={!target || busy || seconds === 0} onClick={() => void act("vote", { targetId: target })}>{target ? `${room.members.find(member=>member.id===target)?.nickname ?? "이 친구"}에게 투표하기` : "친구를 골라 투표하기"}</button>}</section>}
 
     {room.gameType === "relay" && room.status === "relay" && <section className="clay-surface mafia-panel"><div className="relay-turn-head"><div><h2>{room.relay?.myTurn ? room.relay.isGuesser ? "이제 정답을 맞혀 주세요!" : "지금은 내 그림 차례!" : `${room.turnName}님이 진행 중이에요`}</h2><p>{room.turnIndex + 1}/{room.memberCount}번째 차례 · {room.relay?.currentKind === "drawing" ? "그림 20초" : "정답 60초"}</p></div><span className="relay-turn-badge">{room.relay?.currentKind === "drawing" ? "이어 그리기" : "마지막 정답"}</span></div>
-      <div className="relay-role-banner"><strong>{room.relay?.isGuesser ? "나는 마지막에 정답 맞히기" : `나는 그림 이어 그리기 · 그림 담당 ${room.relay?.drawerCount}명 중 한 명`}</strong><span>정답자 {room.members.find(m => m.id === room.relay?.guesserId)?.nickname} · 정답을 맞히면 정답자 100점, 그림 팀 총 100점을 나눠 받아요.</span></div>
-      {room.relay?.myTurn ? room.relay.currentKind === "drawing" ? <><p>앞사람 그림 위에 내 선을 더해 주세요. 제시어를 글씨로 적지는 말아 주세요.</p><div className="mafia-word">{room.relay.promptWord}</div><MemoDrawingBoard strokes={strokes} onChange={changeDrawing} aspect={aspect} onAspectChange={setAspect} onLiveStroke={streamStroke} lockedStrokes={lockedStrokes} maxNewStrokes={room.relay.strokeLimit} maxNewPoints={350} /><p className="relay-limit">내 차례에서 최대 {room.relay.strokeLimit}획 · 앞사람의 선은 지워지지 않아요.</p><button className="clay-primary mafia-wide" disabled={busy || seconds === 0 || strokes.length <= lockedStrokes} onClick={() => void act("relay_draw", { drawing: strokes, drawingAspect: aspect })}>다음 친구에게 그림 넘기기</button></> : <><p>친구들이 완성한 그림을 보고 원래 제시어를 맞혀 주세요. 정답은 한 번만 제출해요.</p>{room.relay.promptDrawing?.length ? <div className="relay-prompt-art"><StrokeArt strokes={room.relay.promptDrawing} aspect={room.relay.promptAspect ?? 500 / 340} /></div> : <p className="mafia-notice">그림이 아직 없어요. 떠오르는 단어를 적어 주세요.</p>}<form onSubmit={submitGuess} className="relay-guess-form"><label htmlFor="relay-guess">내 정답</label><input id="relay-guess" maxLength={30} required value={guess} onChange={e => setGuess(e.target.value)} placeholder="그림의 정답은?" /><button className="clay-primary" disabled={busy || seconds === 0 || !guess.trim()} type="submit">정답 제출하기</button></form></> : room.relay?.currentKind === "drawing" && room.relay.currentDrawerId ? <div className="relay-live-wait"><h3>{room.turnName}님이 그림을 이어 그리는 중</h3><p>{room.relay.isGuesser ? "완성될 그림을 미리 보세요. 제시어는 마지막 차례까지 비밀이에요." : <>제시어는 <strong>{room.relay.promptWord}</strong> · 내 차례가 오면 이 그림 위에 이어 그려요.</>}</p>{liveRelayPreview}</div> : <p className="mafia-notice">{room.turnName}님이 그림의 정답을 맞히는 중이에요. 결과를 기다려 주세요.</p>}
+      <div className={`relay-role-banner ${room.relay?.isGuesser ? "is-guesser" : "is-drawer"}`}><strong>{room.relay?.isGuesser ? "정답을 맞춰주세요!" : "그림 담당!"}</strong><span>{room.members.find(m => m.id === room.relay?.guesserId)?.nickname ?? "정답자"}님이 정답을 맞히면 모두 100점씩 받아요.</span></div>
+      {room.relay?.myTurn ? room.relay.currentKind === "drawing" ? <><p>앞사람 그림 위에 내 선을 더해 주세요. 제시어를 글씨로 적지는 말아 주세요.</p><div className="mafia-word">{room.relay.promptWord}</div><MemoDrawingBoard strokes={strokes} onChange={changeDrawing} aspect={aspect} onAspectChange={setAspect} onLiveStroke={streamStroke} lockedStrokes={lockedStrokes} maxNewStrokes={room.relay.strokeLimit} maxNewPoints={350} /><p className="relay-limit">내 차례에서 최대 {room.relay.strokeLimit}획 · 앞사람의 선은 지워지지 않아요.</p><button className="clay-primary mafia-wide" disabled={busy || seconds === 0 || strokes.length <= lockedStrokes} onClick={() => void act("relay_draw", { drawing: strokes, drawingAspect: aspect })}>다음 친구에게 그림 넘기기</button></> : <><p>친구들이 완성한 그림을 보고 원래 제시어를 맞혀 주세요. 정답은 한 번만 제출해요.</p>{room.relay.promptDrawing?.length ? <div className="relay-prompt-art"><StrokeArt strokes={room.relay.promptDrawing} aspect={room.relay.promptAspect ?? 500 / 340} /></div> : <p className="mafia-notice">그림이 아직 없어요. 떠오르는 단어를 적어 주세요.</p>}<form onSubmit={submitGuess} className="relay-guess-form"><label htmlFor="relay-guess">내 정답</label><input id="relay-guess" maxLength={30} required value={guess} onChange={e => setGuess(e.target.value)} placeholder="그림의 정답은?" /><button className="clay-primary" disabled={busy || seconds === 0 || !guess.trim()} type="submit">정답 제출하기</button></form></> : room.relay?.currentKind === "drawing" && room.relay.currentDrawerId ? <div className="relay-live-wait"><h3>{room.turnName}님이 그림을 이어 그리는 중</h3><p>{room.relay.isGuesser ? "실시간 그림을 보며 정답을 예상해 보세요. 제시어는 마지막 차례까지 비밀이에요." : <>제시어는 <strong>{room.relay.promptWord}</strong> · 내 차례가 오면 이 그림 위에 이어 그려요.</>}</p>{liveRelayPreview}{room.relay.isGuesser && <div className="relay-guess-notes"><label htmlFor="relay-guess-notes">내 예상 답 <small>나만 볼 수 있어요</small></label><input id="relay-guess-notes" type="text" maxLength={30} value={guess} onChange={event => setGuess(event.target.value)} placeholder="그림을 보며 떠오르는 단어 메모" autoComplete="off"/><p>마지막 차례에 메모가 정답 입력칸으로 이어져요. 아직 제출되지는 않아요.</p></div>}</div> : <div className="relay-live-wait relay-guesser-wait"><h3>{room.turnName}님이 정답을 맞추는 중이에요</h3><p>그림 팀끼리 기다리며 대화해 보세요. 정답자에게는 이 채팅이 보이지 않아요.</p><button type="button" className="mafia-soft-button" onClick={toggleChat} aria-expanded={chatExpanded}>{chatExpanded ? "그림 팀 채팅 접기" : "그림 팀 채팅 열기"}</button></div>}
     </section>}
 
     {room.status === "finished" && <RoomResultDialog key={room.roundId} room={room} busy={busy} botBusy={botBusy} reactions={roomReactions} reactionError={reactionError} onReaction={sendRoomReaction} onCloseRoom={()=>{if(window.confirm("방과 결과를 삭제하고 모든 참가자가 나갑니다. 방을 닫을까요?"))void act("close");}} onAction={(action,values)=>void act(action,values)} onBotReady={()=>void botAction("ready",{ready:true})}/>}

@@ -49,8 +49,9 @@ export function RoomBrowser({ variant = "full" }: { variant?: "preview" | "full"
   useEffect(() => {
     if (preview) return;
     const syncFilterFromHash = () => {
-      if (window.location.hash === "#rooms-mafia") setGameFilter("mafia");
-      else if (window.location.hash === "#rooms-relay") setGameFilter("relay");
+      if (window.location.hash === "#rooms-mafia") { setGameFilter("mafia"); setScope("public"); }
+      else if (window.location.hash === "#rooms-relay") { setGameFilter("relay"); setScope("public"); }
+      else if (window.location.hash === "#rooms-mine") { setGameFilter("all"); setScope("mine"); }
       else if (!window.location.hash.startsWith("#rooms-")) setGameFilter("all");
     };
     syncFilterFromHash();
@@ -83,7 +84,7 @@ export function RoomBrowser({ variant = "full" }: { variant?: "preview" | "full"
   const visibleRooms = rooms.filter(room => gameFilter === "all" || room.game_type === gameFilter).slice(0, preview ? 3 : undefined);
   const createHref = `/rooms?game=${gameFilter === "all" ? "mafia" : gameFilter}`;
   return <section id={preview ? "open-rooms" : "game-rooms"} className={`room-browser ${preview ? "room-browser-preview" : "room-browser-full"}`} aria-labelledby="room-board-heading">
-    {!preview && <><span id="rooms-mafia" className="room-filter-anchor" /><span id="rooms-relay" className="room-filter-anchor" /></>}
+    {!preview && <><span id="rooms-mafia" className="room-filter-anchor" /><span id="rooms-relay" className="room-filter-anchor" /><span id="rooms-mine" className="room-filter-anchor" /></>}
     <div className="room-board-head"><div><h2 id="room-board-heading">{preview ? "지금 같이할 방" : "참여할 방 찾기"}</h2><p>{preview ? "열린 방을 미리 둘러보세요." : "공개 범위와 게임을 골라 방을 찾아보세요."}</p></div><div className="room-board-actions">{!preview && <button type="button" className="room-refresh" onClick={() => void load()} aria-label="방 목록 새로고침"><RotateCw size={19} /></button>}{preview ? <Link href="/games" className="room-create-link room-all-games-link">게임 더 보기 <ArrowRight size={17} /></Link> : <Link href={createHref} className="clay-primary room-create-link">방 만들기 <ArrowRight size={17} /></Link>}</div></div>
     {!preview && <><div className="room-tabs room-game-tabs" role="group" aria-label="게임 종류">{([ ["all", "전체 게임"], ["mafia", "그림 마피아"], ["relay", "이어맞추기"] ] as const).map(([value, label]) => <button type="button" key={value} className={gameFilter === value ? "active" : ""} aria-pressed={gameFilter === value} onClick={() => setGameFilter(value)}>{label}</button>)}</div><div className="room-tabs" role="group" aria-label="방 공개 범위">{([ ["public", "전체방"], ["friends", "친구방"], ["mine", "내 방"] ] as const).map(([value, label]) => <button type="button" key={value} className={scope === value ? "active" : ""} aria-pressed={scope === value} onClick={() => { setScope(value); setLoading(true); setError(""); }}>{label}</button>)}</div></>}
     {loading ? <div className="room-list room-list-loading" role="status" aria-label="방 목록을 불러오는 중"><div className="room-list-skeleton" aria-hidden="true"><i /><span><b /><b /></span></div><div className="room-list-skeleton" aria-hidden="true"><i /><span><b /><b /></span></div></div> : error ? <p className="mafia-error" role="alert">{error}</p> : scope !== "public" && !signedIn ? <div className="room-empty">친구방과 내 방은 로그인하면 볼 수 있어요. <Link href="/login?next=/games">로그인하기</Link></div> : visibleRooms.length ? <div className="room-list">{visibleRooms.map(room => <Link href={`/rooms/${room.id}`} className="clay-surface room-list-item" key={room.id}>

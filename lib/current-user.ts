@@ -73,6 +73,16 @@ export function solverDisplayName(user: User) {
   return displayName(user).slice(0, 16);
 }
 
+export function loginProviderLabel(user: User) {
+  const provider = typeof user.app_metadata?.provider === "string" ? user.app_metadata.provider.toLowerCase() : "";
+  if (provider.includes("kakao")) return "카카오 로그인";
+  if (provider.includes("naver")) return "네이버 로그인";
+  const linked = (user.identities ?? []).map(identity => identity.provider.toLowerCase());
+  if (linked.length === 1 && linked[0].includes("kakao")) return "카카오 로그인";
+  if (linked.length === 1 && linked[0].includes("naver")) return "네이버 로그인";
+  return "연결된 계정";
+}
+
 export function profileImage(user: User) {
   const value = firstText(user, ["avatar_url", "picture", "profile_image", "profile_image_url", "thumbnail_image_url"]);
   if (!value) return null;

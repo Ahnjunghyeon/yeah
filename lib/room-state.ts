@@ -21,7 +21,7 @@ async function membersFor(tx: TransactionSql, id: string) {
 
 export async function roomResponse(id: string, userId: string) {
     const sql = roomDb();
-    type StoredScore = { round_id: string; user_id: string; points: number; game_type: "mafia" | "relay"; role: string };
+    type StoredScore = { round_id: string; user_id: string; points: number; game_type: "mafia" | "relay"; role: string; created_at: number };
     // One SQL snapshot: roster and version must correspond to the same database read.
     const load = async (): Promise<[Array<Room & { score_rows: StoredScore[]; completed_rounds: number }>, Member[], StoredScore[], number]> => {
       const rows = await sql<Array<Room & { roster: Member[]; score_rows: StoredScore[]; completed_rounds: number }>>`SELECT r.*, r.state_version::text AS state_version,
@@ -31,7 +31,7 @@ export async function roomResponse(id: string, userId: string) {
           UNION ALL SELECT b.bot_id,b.nickname,b.ready,b.drawing,b.drawing_aspect,b.vote_for,b.joined_at::text,
           true,NULL::text FROM room_test_bots b WHERE b.room_id=r.id
         ) seat),'[]'::jsonb) AS roster,
-        COALESCE((SELECT jsonb_agg(jsonb_build_object('round_id',s.round_id::text,'user_id',s.user_id::text,'points',s.points,'game_type',s.game_type,'role',s.role))
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('round_id',s.round_id::text,'user_id',s.user_id::text,'points',s.points,'game_type',s.game_type,'role',s.role,'created_at',s.created_at))
           FROM room_round_scores s WHERE s.room_id=r.id),'[]'::jsonb) AS score_rows,
         (SELECT COUNT(DISTINCT s.round_id)::int FROM room_round_scores s WHERE s.room_id=r.id) AS completed_rounds
         FROM game_rooms r WHERE r.id=${id}`;
@@ -90,14 +90,14 @@ export async function roomResponse(id: string, userId: string) {
       nickname: member.nickname,
       points: pointsByUser.get(member.user_id) ?? 0,
     })).sort((a, b) => b.points - a.points || a.nickname.localeCompare(b.nickname));
-    const roundScores = room.status === "finished"
-      ? storedScores.filter(score => score.round_id === room.round_id).map(score => ({ userId: score.user_id, role: score.role, points: Number(score.points) }))
-      : [];
+    const finishedScores = room.status === "finished" ? storedScores.filter(score => score.round_id === room.round_id) : [];
+    const roundScores = finishedScores.map(score => ({ userId: score.user_id, role: score.role, points: Number(score.points) }));
     return Response.json({
       id, roundId: room.round_id, stateVersion: Number(room.state_version), title: room.title, gameType: room.game_type, visibility: room.visibility, testMode: room.test_mode, status: room.status,
       phaseEndsAt: room.phase_ends_at ? Number(room.phase_ends_at) : null, turnIndex: room.turn_index,
       memberCount: members.length, turnName: turnMember?.nickname ?? null,
       seriesRound, seriesLength: ROOM_SERIES_ROUNDS, seriesComplete: room.status === "finished" && completedRounds >= ROOM_SERIES_ROUNDS,
+      finishedAt: finishedScores.length ? Math.max(...finishedScores.map(score => Number(score.created_at))) : null,
       scores, roundScores,
       winner: room.status === "finished" ? room.winner : null,
       oddUserId: room.status === "finished" ? room.odd_user_id : null,

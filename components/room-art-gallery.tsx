@@ -49,7 +49,7 @@ export const RoomArtGallery = memo(function RoomArtGallery({
       {items.map(item => {
         const isActionSelected = item.id === actionSelectedId;
         const isActionDisabled = actionDisabledIds.includes(item.id);
-        return <button key={item.id} type="button" aria-pressed={onItemSelect ? isActionSelected : item.id === art.id}
+        return <button key={item.id} type="button" data-viewing={item.id === art.id} aria-pressed={onItemSelect ? isActionSelected : item.id === art.id}
           aria-label={`${item.name}${isActionDisabled ? " · 투표할 수 없음" : isActionSelected ? " · 투표 대상으로 선택됨" : onItemSelect ? " · 그림 확인 및 투표 선택" : ""}`}
           className={`${isActionSelected ? "is-vote-target" : ""}${chatBubbles?.[item.id] ? " has-chat-bubble" : ""}`} onClick={() => selectItem(item.id)}>
           {chatBubbles?.[item.id] && <span key={`${item.id}:${chatBubbles[item.id]}`} className={`room-art-chat-bubble${chatBubbles[item.id] === "···" ? " is-typing" : chatBubbles[item.id] === "+1" ? " is-chat-count" : " is-reaction"}`} aria-live="polite">{chatBubbles[item.id]}</span>}
@@ -62,7 +62,7 @@ export const RoomArtGallery = memo(function RoomArtGallery({
     </div>
     <div className="room-art-caption" aria-live="polite"><strong>{art.name}</strong><span>{art.label} · {activeIndex + 1}/{items.length}</span></div>
     {onItemSelect && <p className="room-art-timeout-note">시간 내에 선택하지 않으면 랜덤으로 선택됩니다.</p>}
-    <div className="room-art-canvas" role="group" aria-roledescription="그림 갤러리"
+    <div className="room-art-canvas" tabIndex={0} onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); selectByOffset(event.key === "ArrowLeft" ? -1 : 1); } }} onTouchCancel={() => { touchStart.current = null; }} role="group" aria-roledescription="그림 갤러리"
       aria-label={`${art.name}의 그림. 좌우로 밀어 다른 그림을 볼 수 있어요.`}
       onTouchStart={event => { const touch = event.touches[0]; touchStart.current = { x: touch.clientX, y: touch.clientY }; }}
       onTouchEnd={event => {
