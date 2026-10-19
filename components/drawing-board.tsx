@@ -40,14 +40,13 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange, onLive
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [live, setLive] = useState<Stroke | null>(null);
   const [color, setColor] = useState(QUICK_COLORS[0]);
-  const [recentColors, setRecentColors] = useState<string[]>([]);
-  function openEditor() {
+  const [recentColors, setRecentColors] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
     try {
       const stored = JSON.parse(localStorage.getItem(RECENT_COLORS_KEY) || "[]");
-      if (Array.isArray(stored)) setRecentColors(stored.filter((item): item is string => typeof item === "string" && /^#[0-9a-f]{6}$/i.test(item)).slice(0, 8));
-    } catch { /* Keep the default colors if storage is unavailable. */ }
-    setOpen(true);
-  }
+      return Array.isArray(stored) ? stored.filter((item): item is string => typeof item === "string" && /^#[0-9a-f]{6}$/i.test(item)).slice(0, 8) : [];
+    } catch { return []; }
+  });
   const [width, setWidth] = useState(6);
   const [brush, setBrush] = useState<BrushStyle>("pen");
   const svgRef = useRef<SVGSVGElement>(null);
@@ -55,9 +54,6 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange, onLive
   const doneRef = useRef<HTMLButtonElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const current = useRef<Stroke | null>(null);
-  const activePointer = useRef<number | null>(null);
-  const aspectRef = useRef(aspect);
-  useEffect(() => { aspectRef.current = aspect; }, [aspect]);
   const lastLiveSent = useRef(0);
   const strokesRef = useRef(strokes);
   useEffect(() => { strokesRef.current = strokes; }, [strokes]);
@@ -74,10 +70,7 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange, onLive
     surface?.addEventListener("touchmove", blockScroll, { passive: false });
     const resize = new ResizeObserver(entries => {
       const rect = entries[0]?.contentRect;
-      if (rect && rect.height && strokesRef.current.length === 0 && activePointer.current === null) {
-        const nextAspect = Math.max(.3, Math.min(6, rect.width / rect.height));
-        if (Math.abs(nextAspect - aspectRef.current) > .02) { aspectRef.current = nextAspect; onAspectChange(nextAspect); }
-      }
+      if (rect && rect.height && strokesRef.current.length === 0) onAspectChange(Math.max(.3, Math.min(6, rect.width / rect.height)));
     });
     if (frameRef.current) resize.observe(frameRef.current);
     return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", escape); surface?.removeEventListener("touchmove", blockScroll); resize.disconnect(); launcher?.focus(); };
@@ -88,18 +81,15 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange, onLive
     return [Math.round(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * 10000) / 10000, Math.round(Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) * 10000) / 10000];
   }
   function start(event: React.PointerEvent<SVGSVGElement>) {
-    if (!event.isPrimary || activePointer.current !== null || strokesRef.current.length >= Math.min(100, lockedStrokes + maxNewStrokes) || strokesRef.current.slice(lockedStrokes).reduce((sum, stroke) => sum + stroke.points.length, 0) >= maxNewPoints - 2 || strokesRef.current.reduce((sum, stroke) => sum + stroke.points.length, 0) >= 2998) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!event.isPrimary || strokesRef.current.length >= Math.min(100, lockedStrokes + maxNewStrokes) || strokesRef.current.slice(lockedStrokes).reduce((sum, stroke) => sum + stroke.points.length, 0) >= maxNewPoints - 2 || strokesRef.current.reduce((sum, stroke) => sum + stroke.points.length, 0) >= 2998) return;
     event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId);
-    activePointer.current = event.pointerId;
     current.current = { color: brush === "eraser" ? "#ffffff" : color, width, style: brush, points: [point(event)], ...(event.pointerType === "pen" ? { pressures: [Math.round((event.pressure || .5) * 100) / 100] } : {}) };
     setLive({ ...current.current });
     onLiveStroke?.(current.current, strokesRef.current.length, aspect);
   }
   function move(event: React.PointerEvent<SVGSVGElement>) {
     const stroke = current.current;
-    if (!stroke || activePointer.current !== event.pointerId || stroke.points.length >= 400) return;
+    if (!stroke || stroke.points.length >= 400) return;
     event.preventDefault();
     if (strokesRef.current.reduce((sum, item) => sum + item.points.length, 0) + stroke.points.length >= 2999 || strokesRef.current.slice(lockedStrokes).reduce((sum, item) => sum + item.points.length, 0) + stroke.points.length >= maxNewPoints - 1) return;
     const next = point(event);
@@ -113,28 +103,13 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange, onLive
       onLiveStroke(stroke, strokesRef.current.length, aspect);
     }
   }
-  function end(event: React.PointerEvent<SVGSVGElement>) {
-    if (activePointer.current !== event.pointerId) return;
-    activePointer.current = null;
+  function end() {
     if (!current.current) return;
     const stroke = current.current;
     if (stroke.points.length === 1) { stroke.points.push([Math.min(1, stroke.points[0][0] + .001), stroke.points[0][1]]); stroke.pressures?.push(stroke.pressures[0]); }
-    const index = strokesRef.current.length;
-    const next = [...strokesRef.current, stroke];
-    // A quick second touch must see the completed first stroke before React commits.
-    strokesRef.current = next;
-    current.current = null;
-    onChange(next); onLiveStroke?.(null, index, aspect); setLive(null);
+    onChange([...strokesRef.current, stroke]); onLiveStroke?.(null, strokesRef.current.length, aspect); current.current = null; setLive(null);
   }
-  function cancel(event: React.PointerEvent<SVGSVGElement>) {
-    if (activePointer.current !== event.pointerId) return;
-    activePointer.current = null;
-    onLiveStroke?.(null, strokesRef.current.length, aspect); current.current = null; setLive(null);
-  }
-  function lostCapture(event: React.PointerEvent<SVGSVGElement>) {
-    if (activePointer.current === event.pointerId) end(event);
-  }
-  function replaceStrokes(next: Stroke[]) { strokesRef.current = next; onChange(next); }
+  function cancel() { onLiveStroke?.(null, strokesRef.current.length, aspect); current.current = null; setLive(null); }
   function rememberColor(next: string) {
     const updated = [next, ...recentColors.filter(item => item !== next)].slice(0, 8);
     setRecentColors(updated);
@@ -144,20 +119,19 @@ export function DrawingBoard({ strokes, onChange, aspect, onAspectChange, onLive
   const quickColors = [...recentColors.slice(0, 5), ...QUICK_COLORS.filter(item => !recentColors.slice(0, 5).includes(item)).slice(0, Math.max(0, 5 - recentColors.slice(0, 5).length))];
 
   return <div className="drawing-wrap drawing-launcher">
-    <button ref={launcherRef} type="button" className="drawing-preview" onClick={openEditor} aria-label="전체 화면에서 그림 그리기">
+    <button ref={launcherRef} type="button" className="drawing-preview" onClick={() => setOpen(true)} aria-label="전체 화면에서 그림 그리기">
       {strokes.length ? <StrokeArt strokes={strokes} aspect={aspect} className="preview-art" /> : <span className="preview-placeholder">✎<small>여기를 눌러 크게 그려 주세요</small></span>}
       <span className="preview-edit">{strokes.length ? "그림 이어 그리기 ↗" : "전체 화면으로 그리기 ↗"}</span>
     </button>
     {open && createPortal(<div className="drawing-editor" role="dialog" aria-modal="true" aria-label="전체 화면 그림 편집기">
       <div className="editor-header"><div><b>그림 그리기</b><small>{lockedStrokes ? `앞사람 그림 위에 내 선을 추가해요 · ${strokes.length - lockedStrokes}/${maxNewStrokes}획` : "손가락이나 펜으로 자유롭게 그려요"}</small></div><button ref={doneRef} type="button" className="editor-done" onClick={() => { setPaletteOpen(false); setOpen(false); }}><Check size={18} /> 완료</button></div>
-      <div className="editor-canvas" ref={frameRef}><svg ref={svgRef} viewBox={`0 0 500 ${500 / aspect}`} preserveAspectRatio="none" className="draw-surface" aria-label="그리기 캔버스" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} onLostPointerCapture={lostCapture}>
-        <rect width="500" height={500 / aspect} fill="transparent" pointerEvents="all" />
+      <div className="editor-canvas" ref={frameRef}><svg ref={svgRef} viewBox={`0 0 500 ${500 / aspect}`} preserveAspectRatio="none" className="draw-surface" aria-label="그리기 캔버스" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel}>
         {[...strokes, ...(live ? [live] : [])].map((stroke, i) => <StrokeLines key={i} stroke={stroke} aspect={aspect} />)}
       </svg>{strokes.length === 0 && !live && <span className="canvas-placeholder">크게 그려볼까요? ✎</span>}</div>
       <div className="editor-toolbar">
         <div className="editor-brushes" aria-label="펜 모양">{BRUSHES.map(item => <button type="button" key={item.value} className={brush === item.value ? "selected" : ""} aria-pressed={brush === item.value} onClick={() => setBrush(item.value)}>{item.value === "eraser" && <Eraser size={15} />}{item.label}</button>)}</div>
         <div className="editor-width"><label htmlFor="brush-width">굵기 <strong>{Number.isInteger(width) ? width : width.toFixed(1)}</strong></label><input id="brush-width" type="range" min="2" max="32" step="0.1" value={width} onChange={event => setWidth(Math.round(Number(event.target.value) * 10) / 10)} style={{ background: `linear-gradient(90deg, var(--g-accent, #aa2c4b) ${((width - 2) / 30) * 100}%, var(--g-track, #e9dfd5) ${((width - 2) / 30) * 100}%)` }} /><span className="width-preview" style={{ width: Math.max(7, width), height: Math.max(7, width), background: brush === "eraser" ? "#fff" : color }} /></div>
-        <div className="editor-bottom"><div className="recent-color-tray"><div className="color-options" aria-label="최근 색상">{quickColors.map((item, index) => <button type="button" key={item} className={`${color === item && brush !== "eraser" ? "selected" : ""} ${index === 0 ? "most-recent" : ""}`} style={{ background: item }} onClick={() => chooseColor(item)} aria-label={`최근 색상 ${item}`} aria-pressed={color === item && brush !== "eraser"} />)}</div><button type="button" className="palette-trigger" onClick={() => setPaletteOpen(!paletteOpen)} aria-expanded={paletteOpen} aria-label="상세 색상 팔레트"><Palette size={19} /></button></div><span className="tool-spacer" /><button type="button" className="tool-button" onClick={() => replaceStrokes(strokesRef.current.slice(0, -1))} disabled={strokes.length <= lockedStrokes} aria-label="한 획 되돌리기"><Undo2 size={19} /></button><button type="button" className="tool-button" onClick={() => replaceStrokes(strokesRef.current.slice(0, lockedStrokes))} disabled={strokes.length <= lockedStrokes} aria-label={lockedStrokes ? "내 그림 지우기" : "모두 지우기"}><RotateCcw size={19} /></button></div>
+        <div className="editor-bottom"><div className="recent-color-tray"><div className="color-options" aria-label="최근 색상">{quickColors.map((item, index) => <button type="button" key={item} className={`${color === item && brush !== "eraser" ? "selected" : ""} ${index === 0 ? "most-recent" : ""}`} style={{ background: item }} onClick={() => chooseColor(item)} aria-label={`최근 색상 ${item}`} aria-pressed={color === item && brush !== "eraser"} />)}</div><button type="button" className="palette-trigger" onClick={() => setPaletteOpen(!paletteOpen)} aria-expanded={paletteOpen} aria-label="상세 색상 팔레트"><Palette size={19} /></button></div><span className="tool-spacer" /><button type="button" className="tool-button" onClick={() => onChange(strokes.slice(0, -1))} disabled={strokes.length <= lockedStrokes} aria-label="한 획 되돌리기"><Undo2 size={19} /></button><button type="button" className="tool-button" onClick={() => onChange(strokes.slice(0, lockedStrokes))} disabled={strokes.length <= lockedStrokes} aria-label={lockedStrokes ? "내 그림 지우기" : "모두 지우기"}><RotateCcw size={19} /></button></div>
         {paletteOpen && <div className="palette-popover"><div className="palette-title"><strong>색상 고르기</strong><button type="button" onClick={() => setPaletteOpen(false)} aria-label="팔레트 닫기"><X size={18} /></button></div><div className="palette-scroll">{recentColors.length > 0 && <div className="palette-section"><b>최근 사용</b><div className="palette-grid">{recentColors.map(item => <button type="button" key={item} className={color === item ? "current" : ""} style={{ background: item }} onClick={() => chooseColor(item)} aria-label={`최근 색상 ${item}`} aria-pressed={color === item} />)}</div></div>}{PALETTE_GROUPS.map(group => <div className="palette-section" key={group.name}><b>{group.name}</b><div className="palette-grid">{group.colors.map(item => <button type="button" key={item} className={color === item ? "current" : ""} style={{ background: item }} onClick={() => chooseColor(item)} aria-label={`${group.name} 색상 ${item}`} aria-pressed={color === item} />)}</div></div>)}</div><label className="custom-color">직접 고르기 <input type="color" value={color} onChange={event => { setColor(event.target.value); if (brush === "eraser") setBrush("pen"); }} onBlur={() => rememberColor(color)} /></label></div>}
       </div>
     </div>, document.body)}

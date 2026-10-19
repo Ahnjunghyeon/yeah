@@ -1,31 +1,32 @@
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight, UsersRound } from "lucide-react";
+import { ArrowRight, PencilLine } from "lucide-react";
 import { LandingMiniQuiz } from "@/components/landing-mini-quiz";
 import { RoomBrowser } from "@/components/room-browser";
+import { GameCatalog } from "@/components/game-catalog";
+import { DestinationHeader } from "@/components/destination-header";
 
-export default function Home() {
-  return <div className="app-shell landing-shell home-shell" data-ui-style="clay-pistachio">
-    <header className="topbar landing-topbar">
-      <Link href="/" className="brand" aria-label="예? 홈"><span className="brand-mark"><Image src="/images/yoiyoi-logo.png" alt="" width={38} height={38} priority /></span> 예?</Link>
-    </header>
+import { currentUser } from "@/lib/current-user";
+import { ResumeGame } from "@/components/resume-game";
 
-    <main className="landing-main screen-content">
-      <section className="clay-hero landing-hero" aria-labelledby="landing-title">
-        <div className="landing-hero-copy">
-          <span className="game-first-kicker"><UsersRound size={16} aria-hidden="true" /> 친구들과 실시간 그림 게임</span>
-          <h1 id="landing-title">그림으로 속이고,<br /><em>이어서 맞혀봐요.</em></h1>
-          <p>그림 마피아에서 다른 단어를 받은 친구를 찾고,<br />이어그리기에서 한 그림을 함께 완성해요.</p>
-          <LandingMiniQuiz />
-          <div className="landing-actions">
-            <Link className="clay-primary landing-primary" href="/games">게임 시작 <ArrowRight size={18} aria-hidden="true" /></Link>
-          </div>
-          <p className="landing-save-note">열린 방은 둘러볼 수 있어요. 참여하거나 방을 만들려면 로그인해 주세요.</p>
-        </div>
+export default async function Home() {
+  const user = await currentUser();
+  return <div className="app-shell landing-shell home-shell">
+    <DestinationHeader />
+    <main className="landing-main screen-content app-home">
+      <ResumeGame signedIn={Boolean(user)} />
+      <section aria-labelledby="landing-title" className="app-home-intro">
+        <span className="app-eyebrow">친구와 함께, 한 판</span>
+        <h1 id="landing-title">그림으로 놀아볼까요?</h1>
+        <p>서로를 속이거나, 함께 정답을 완성하거나.</p>
+        <GameCatalog />
       </section>
-
       <RoomBrowser variant="preview" />
+      <details className="app-game-help"><summary>처음이라면, 이렇게 시작해요</summary><p>게임을 고르고 방에 참여하세요. 최소 3명이 모여 준비하면 방장이 시작할 수 있어요. 그림 마피아는 다른 단어를 받은 친구를 찾고, 이어맞추기는 함께 그린 그림의 정답을 맞혀요.</p></details>
+      <section className="app-preview-section" aria-labelledby="try-quiz-title">
+        <div className="app-section-heading"><div><h2 id="try-quiz-title">먼저 가볍게 한 문제</h2><p>로그인 없이 어떤 게임인지 맛보세요.</p></div></div>
+        <LandingMiniQuiz />
+      </section>
+      <Link className="app-quiz-link" href="/create"><PencilLine size={22} aria-hidden="true" /><span><strong>나만의 퀴즈 만들기</strong><small>단어·그림 문제를 만들어 친구에게 공유해요.</small></span><ArrowRight size={20} aria-hidden="true" /></Link>
     </main>
-
   </div>;
 }

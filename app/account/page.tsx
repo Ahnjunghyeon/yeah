@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { redirect } from "next/navigation";
+import { DestinationHeader, SignInPrompt } from "@/components/destination-header";
 import { ArrowRight, Bell, Bookmark, DoorOpen, ListChecks, Settings2, UsersRound } from "lucide-react";
 import { GameIcon } from "@/components/game-icon";
 import { UserAvatar } from "@/components/user-avatar";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const user = await currentUser();
-  if (!user) redirect("/login?next=/account");
+  if (!user) return <div className="app-shell landing-shell"><DestinationHeader title="내 공간" /><main className="account-content screen-content"><SignInPrompt next="/account" title="내 공간을 만들어보세요" description="친구, 퀴즈 기록, 킵한 문제를 한곳에서 확인해요." /></main></div>;
   const [counts, params] = await Promise.all([
     db()`SELECT (SELECT COUNT(*)::int FROM questions WHERE user_id=${user.id}) AS made,
       (SELECT COUNT(*)::int FROM sessions WHERE user_id=${user.id} AND solved_at IS NOT NULL) AS solved,

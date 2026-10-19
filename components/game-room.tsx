@@ -231,9 +231,6 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   }, []);
 
   const refresh = useCallback(async (quiet = false) => {
-    // Mutations return an authoritative room snapshot; polling during a write
-    // only adds a redundant query and may show the previous phase briefly.
-    if (actionPendingRef.current) return;
     if (refreshBusy.current) { refreshQueued.current=true; return; }
     refreshBusy.current=true;
     const sequence = ++requestSeq.current;
@@ -493,10 +490,10 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
             || payload?.turnIndex !== current.turnIndex || typeof payload?.userId !== "string"
             || payload.userId === current.me?.id || !current.members.some(m => m.id === payload.userId)) return;
           const userId = payload.userId as string;
-          const expiresAt = Date.now() + 3200;
+          const expiresAt = Date.now() + 1800;
           setTypingUsers(previous => ({ ...previous, [userId]: expiresAt }));
           window.setTimeout(() => setTypingUsers(previous => previous[userId] === expiresAt
-            ? Object.fromEntries(Object.entries(previous).filter(([key]) => key !== userId)) : previous), 3250);
+            ? Object.fromEntries(Object.entries(previous).filter(([key]) => key !== userId)) : previous), 1850);
         })
         .on("broadcast", { event: "message" }, ({ payload }) => {
           const current = roomRef.current;
@@ -508,7 +505,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
           if (payload?.kind === "typing") {
             if (typeof payload?.userId !== "string" || payload.userId === current.me?.id
               || !current.members.some(m => m.id === payload.userId)) return;
-            setTypingUsers(previous => ({ ...previous, [payload.userId as string]: Date.now() + 3200 }));
+            setTypingUsers(previous => ({ ...previous, [payload.userId as string]: Date.now() + 1800 }));
             return;
           }
           if (typeof payload?.userId !== "string" || chatKind === "relay" && payload.userId === current.relay?.guesserId
@@ -670,7 +667,7 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
   }
   const notifyTyping = useCallback(() => {
     const current=roomRef.current;
-    if(!chatKind||!chatConnected||!current||Date.now()-lastTypingSent.current<2600)return;
+    if(!chatKind||!chatConnected||!current||Date.now()-lastTypingSent.current<1400)return;
     lastTypingSent.current=Date.now();
     // Only the authenticated server may write to private chat topics.
     void fetch(`/api/rooms/${id}/chat`,{method:"POST",headers:{"Content-Type":"application/json"},
@@ -709,29 +706,24 @@ export function GameRoom({ id, initialRoom = null, initialError = "" }: { id: st
 
   const broadcastArt = useCallback((event: string, payload: Record<string, unknown>) => {
     const r = roomRef.current;
-    const channel = artChannel.current;
-    if (!channel || !r?.me || !(r.status === "drawing" && r.gameType === "mafia" && !r.me.submitted
+    if (!artChannel.current || !r?.me || !(r.status === "drawing" && r.gameType === "mafia" && !r.me.submitted
       || r.status === "relay" && r.relay?.myTurn && r.relay.currentKind === "drawing")) return;
     const frame = { userId: r.me.id, roundId:r.roundId, turnIndex:r.turnIndex, version:frameVersionRef.current, ...payload };
     if (r.gameType === "mafia") {
       // Limit REST traffic during pen movement; start/end and completed strokes
       // are always sent. The DB checkpoint remains a separate recovery path.
-      if (!artConnected && event === "live" && payload.stroke !== null) {
+      if (event === "live" && payload.stroke !== null) {
         if (Date.now() - lastLiveHttpSend.current < 220) return;
         lastLiveHttpSend.current = Date.now();
       }
-      // An active socket avoids one HTTP request per stroke update. If it fails,
-      // preserve the REST path and the DB checkpoint for recovery.
-      const send = artConnected ? channel.send({ type: "broadcast", event, payload: frame }).then(result =>
-        result === "ok" ? { success: true } : channel.httpSend(event, frame)) : channel.httpSend(event, frame);
-      void send.then(result => {
+      void artChannel.current.httpSend(event, frame).then(result => {
         httpArtHealthy.current=result.success;
         if (!result.success) deferArtError("그림 전송이 지연되고 있어요. 복구 연결을 시도하고 있어요.");
       }).catch(() => { httpArtHealthy.current=false; deferArtError("그림 전송이 지연되고 있어요. 복구 연결을 시도하고 있어요."); });
       return;
     }
-    const send = artConnected ? channel.send({ type: "broadcast", event, payload: frame })
-      : channel.httpSend(event, frame).then(result => result.success ? "ok" : "error");
+    const send = artConnected ? artChannel.current.send({ type: "broadcast", event, payload: frame })
+      : artChannel.current.httpSend(event, frame).then(result => result.success ? "ok" : "error");
     void send.then(result => {
       if (result !== "ok") deferArtError("그림 실시간 전송이 지연되고 있어요. 복구 연결을 시도하고 있어요.");
     }).catch(() => deferArtError("그림 실시간 연결이 지연되고 있어요. 복구 연결을 시도하고 있어요."));
