@@ -1,0 +1,98 @@
+/* The wide-screen layout is independent of the touch navigation and cards. */
+@media (min-width: 1100px) {
+  html[data-ui-style="glass"] body:has(.app-bottom-nav) { padding-left: 216px; }
+  html[data-ui-style="glass"] .app-bottom-nav {
+    top: 0; bottom: 0; left: 0; width: 216px;
+    justify-content: flex-start; gap: 6px;
+    padding: 106px 18px 28px;
+    background: #fff; border-right: 1px solid var(--border-subtle);
+    box-shadow: 8px 0 26px rgba(46,35,79,.025);
+  }
+  html[data-ui-style="glass"] .app-bottom-nav::before {
+    content: "둘러보기"; display: block; padding: 0 14px 12px;
+    color: var(--text-tertiary); font-size: 12px; font-weight: 750;
+  }
+  html[data-ui-style="glass"] .app-bottom-nav a {
+    flex-direction: row; justify-content: flex-start; gap: 14px;
+    min-height: 52px; padding: 0 14px;
+    border-radius: 14px; font-size: 15px; font-weight: 700;
+  }
+  html[data-ui-style="glass"] .app-bottom-nav a svg { flex: none; }
+  html[data-ui-style="glass"] .app-bottom-nav a.is-active {
+    background: radial-gradient(ellipse 92% 110% at 42% 50%,#e9e1fa 0%,#f4f0fd 55%,transparent 100%);
+    color: var(--brand-ink);
+  }
+  html[data-ui-style="glass"] .app-bottom-nav .nav-create {
+    margin: 8px 0; background: #f3effb; color: var(--brand-ink);
+  }
+  html[data-ui-style="glass"] .app-bottom-nav .nav-create-emblem {
+    width: 32px; height: 32px; border-radius: 10px;
+  }
+  html[data-ui-style="glass"] .app-bottom-nav .nav-create-emblem svg { width: 20px; height: 20px; }
+  html[data-ui-style="glass"] .app-bottom-nav .nav-create-label { white-space: nowrap; }
+  html[data-ui-style="glass"] .app-home {
+    width: min(100% - 64px, 1160px);
+    gap: 28px; padding-block: 8px 40px;
+  }
+  html[data-ui-style="glass"] .app-home-intro {
+    padding: 38px 42px 42px;
+    border: 1px solid #ece6f6; border-radius: 28px;
+    background: linear-gradient(135deg,#fff 10%,#faf8ff 58%,#f4f0fc 100%);
+  }
+  html[data-ui-style="glass"] .app-home-intro h1 {
+    margin: 10px 0 8px; font-size: 38px; line-height: 1.25;
+  }
+  html[data-ui-style="glass"] .app-home-intro>p { margin-bottom: 28px; }
+  html[data-ui-style="glass"] .app-game-grid { gap: 16px; }
+  html[data-ui-style="glass"] .app-game-card {
+    position: relative; display: grid;
+    grid-template-columns: 116px minmax(0,1fr);
+    grid-template-rows: auto auto auto;
+    align-content: center; column-gap: 20px;
+    min-height: 180px; padding: 22px;
+    background: rgba(255,255,255,.93);
+  }
+  html[data-ui-style="glass"] .app-game-art {
+    grid-column: 1; grid-row: 1 / 4;
+    align-items: center; justify-content: center;
+    width: 116px; height: 116px; margin: 0;
+    border-radius: 22px;
+    background: #f3effb;
+  }
+  html[data-ui-style="glass"] .app-game-relay .app-game-art { background: #eef6f1; }
+  html[data-ui-style="glass"] .app-game-art .game-icon-image {
+    width: 96px; height: 96px; object-fit: contain;
+  }
+  html[data-ui-style="glass"] .app-game-art>svg {
+    position: absolute; top: 20px; right: 20px;
+    width: 18px; height: 18px;
+  }
+  html[data-ui-style="glass"] .app-game-card h2 {
+    grid-column: 2; grid-row: 1; margin: 0 24px 4px 0;
+  }
+  html[data-ui-style="glass"] .app-game-card p {
+    grid-column: 2; grid-row: 2; margin: 0 0 14px;
+  }
+  html[data-ui-style="glass"] .app-game-card>span {
+    grid-column: 2; grid-row: 3; justify-self: start;
+  }
+}
+@media (min-width: 769px) and (max-width: 1099px) {
+  html[data-ui-style="glass"] body:has(.app-bottom-nav) { padding-left: 84px; }
+  html[data-ui-style="glass"] .app-bottom-nav {
+    width: 84px; justify-content: flex-start; gap: 7px;
+    padding: 102px 7px 22px;
+  }
+  html[data-ui-style="glass"] .app-bottom-nav a { font-size: 11px; min-height: 62px; }
+  html[data-ui-style="glass"] .app-home { width: min(100% - 40px, 1000px); }
+  html[data-ui-style="glass"] .app-game-art .game-icon-image {
+    width: 88px; height: 88px; object-fit: contain;
+  }
+}
+@media (min-width: 769px) and (hover:hover) and (pointer:fine) {
+  html[data-ui-style="glass"] .app-bottom-nav a:not(.nav-create):hover,
+  html[data-ui-style="glass"] .app-bottom-nav .nav-create:hover {
+    background: radial-gradient(ellipse 95% 110% at 45% 50%,#eae3f9 0%,#f6f2fd 58%,transparent 100%);
+    color: var(--brand-ink); transform: translateX(2px);
+  }
+}

@@ -15,6 +15,7 @@ import "./refinements.css";
 import "./mafia.css";
 import "./clear-ui.css";
 import "./room-performance.css";
+import "./desktop-ui.css";
 
 export const metadata: Metadata = {
   title: "예? — 이걸 맞히면 좀 인정.",
